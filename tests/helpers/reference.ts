@@ -55,3 +55,18 @@ export function rng(seed: number): () => number {
     return s / 4294967296;
   };
 }
+
+/**
+ * Evaluates the bundle afresh against the given `obsidian` module (e.g. tests/helpers/obsidianStub.ts)
+ * and returns its default export, the plugin class. Needs a DOM environment at plugin run time.
+ */
+export function loadReferencePlugin(obsidian: object): new (...a: never[]) => object {
+  const code = fs.readFileSync(path.resolve('reference/main.js'), 'utf8');
+  const mod = { exports: {} as Record<string, unknown> };
+  const req = (id: string) => {
+    if (id === 'obsidian') return obsidian;
+    throw new Error(`unexpected require ${id}`);
+  };
+  new Function('module', 'exports', 'require', code)(mod, mod.exports, req);
+  return mod.exports.default as new (...a: never[]) => object;
+}
