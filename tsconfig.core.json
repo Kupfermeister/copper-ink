@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2022"], "types": [] },
+  "include": ["src/core", "src/settings/types.ts", "src/settings/defaults.ts", "src/settings/migrate.ts", "src/settings/sections", "types/core-env.d.ts"]
+}
