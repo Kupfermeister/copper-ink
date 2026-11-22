@@ -17,7 +17,7 @@ export class Emitter<T> {
       try {
         listener(event);
       } catch (err) {
-        console.error("[pencil-notes]", err);
+        console.error("[copper-ink]", err);
       }
   }
 

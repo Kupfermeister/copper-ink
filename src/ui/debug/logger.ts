@@ -51,7 +51,7 @@ export function createDebug(initiallyEnabled: boolean, extraEnv?: ExtraEnvironme
   function push(level: LogEntry['level'], args: unknown[]): void {
     log.push({ t: Date.now(), level, msg: args.map(formatArg).join(" ") });
     if (log.length > MAX_LOG_ENTRIES) log.splice(0, log.length - MAX_LOG_ENTRIES);
-    if (level === "error") console.error("[pencil-notes]", ...args);
+    if (level === "error") console.error("[copper-ink]", ...args);
     scheduleUpdate();
   }
 
