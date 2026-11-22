@@ -1,0 +1,74 @@
+{
+  "defaultLayout": "pages",
+  "defaultPaper": "blank",
+  "fingerDrawing": "auto",
+  "autoOpenEditor": "mobile",
+  "newFileFolder": "",
+  "prediction": true,
+  "predictionMs": 10,
+  "streamline": 0.15,
+  "smoothing": 0.5,
+  "thinning": 0.55,
+  "palmRejectionMs": 400,
+  "palmSizePx": 0,
+  "tools": {
+    "pen": {
+      "color": "#7738d6",
+      "size": 2.6
+    },
+    "highlighter": {
+      "color": "#ffd84d",
+      "size": 16
+    },
+    "eraser": {
+      "color": "#000000",
+      "size": 18
+    }
+  },
+  "presets": {
+    "pen": {
+      "colors": [
+        "#1c1c1e",
+        "#2f6fde",
+        "#e0453a",
+        "#2e9e5b",
+        "#7738d6"
+      ],
+      "sizes": [
+        1.6,
+        2.6,
+        4.2
+      ]
+    },
+    "highlighter": {
+      "colors": [
+        "#ffd84d",
+        "#8fe08f",
+        "#ff9ed2",
+        "#8fd0ff"
+      ],
+      "sizes": [
+        10,
+        16,
+        24
+      ]
+    },
+    "eraser": {
+      "colors": [],
+      "sizes": [
+        10,
+        18,
+        36
+      ]
+    }
+  },
+  "debug": true,
+  "debugOptions": {
+    "showPoints": false,
+    "showPrediction": false,
+    "showBBoxes": false,
+    "showTouches": false,
+    "renderMode": "raf",
+    "desynchronized": true
+  }
+}

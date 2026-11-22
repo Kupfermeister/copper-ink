@@ -1,0 +1,234 @@
+{
+  "defaultLayout": "pages",
+  "defaultPaper": "blank",
+  "fingerDrawing": "auto",
+  "autoOpenEditor": "always",
+  "views": {
+    "Folder/Note 1.ink": {
+      "x": 1177.750700624369,
+      "y": -289.85091154833736,
+      "zoom": 0.6920232208559677,
+      "page": 0
+    },
+    "Folder/Note 2.ink": {
+      "x": 1212.152984599529,
+      "y": 243.0457921406025,
+      "zoom": 3.4543629309689066,
+      "page": 0
+    },
+    "Folder/Note 3.ink": {
+      "x": 1613.155172413793,
+      "y": -49.282758620689656,
+      "zoom": 1.4609571788413098,
+      "page": 2
+    }
+  },
+  "newFileFolder": "",
+  "gestures": {
+    "doubleTap": "eraserOnce",
+    "twoFinger": "undo",
+    "threeFinger": "redo"
+  },
+  "fingerEraser": false,
+  "orientation": "portrait",
+  "stroke": {
+    "minDistPx": 1.2,
+    "fitTolPx": 0.25
+  },
+  "additiveDark": 0.2,
+  "pageModeAt": 0.35,
+  "lasso": {
+    "mode": "threshold",
+    "threshold": 0.5
+  },
+  "palmRejectionMs": 75,
+  "palmSizePx": 120,
+  "tools": {
+    "pen": {
+      "color": "#111111",
+      "size": 1,
+      "tip": {
+        "shape": "round",
+        "angle": 0,
+        "thin": 1,
+        "follow": false
+      }
+    },
+    "feather": {
+      "color": "#111111",
+      "size": 5.800000000000001,
+      "tip": {
+        "shape": "nib",
+        "angle": 125,
+        "thin": 1.3,
+        "follow": false
+      },
+      "snap": false
+    },
+    "highlighter": {
+      "color": "#34b1ff/overlay",
+      "size": 10.4,
+      "tip": {
+        "shape": "round",
+        "angle": 105,
+        "thin": 10.4,
+        "follow": false
+      }
+    },
+    "fill": {
+      "color": "#d2d2d2/overlay",
+      "size": 1
+    },
+    "eraser": {
+      "color": "#000000",
+      "size": 18,
+      "eraseMode": "object"
+    },
+    "lasso": {
+      "color": "#000000",
+      "size": 1
+    },
+    "objects": {
+      "color": "#db0ce7",
+      "size": 18
+    }
+  },
+  "presets": {
+    "pen": {
+      "colors": [
+        "#111111",
+        "#ed0000",
+        "#0b70c6",
+        "#2e00cb",
+        "#4fbfe2"
+      ],
+      "tips": [
+        {
+          "shape": "round",
+          "size": 0.30000000000000004,
+          "thin": 0.30000000000000004,
+          "angle": 0
+        },
+        {
+          "shape": "round",
+          "size": 0.5,
+          "thin": 0.5,
+          "angle": 0
+        },
+        {
+          "shape": "round",
+          "size": 1,
+          "thin": 1,
+          "angle": 0
+        },
+        {
+          "shape": "round",
+          "size": 2,
+          "thin": 2,
+          "angle": 0
+        }
+      ]
+    },
+    "feather": {
+      "colors": [
+        "#111111"
+      ],
+      "tips": [
+        {
+          "shape": "nib",
+          "size": 5.800000000000001,
+          "thin": 1.3,
+          "angle": 125,
+          "snap": false
+        }
+      ]
+    },
+    "highlighter": {
+      "colors": [
+        "#ffd000/overlay",
+        "#68db44/overlay",
+        "#ff532f/overlay",
+        "#34b1ff/overlay"
+      ],
+      "tips": [
+        {
+          "shape": "nib",
+          "size": 18,
+          "thin": 5,
+          "angle": 105
+        },
+        {
+          "shape": "round",
+          "size": 10.4,
+          "thin": 10.4,
+          "angle": 105
+        },
+        {
+          "shape": "nib",
+          "size": 4.2,
+          "thin": 0.7000000000000001,
+          "angle": 105
+        }
+      ]
+    },
+    "fill": {
+      "colors": [
+        "#2563eb",
+        "#d2d2d2/overlay"
+      ],
+      "tips": [
+        {
+          "shape": "round",
+          "size": 1,
+          "thin": 1,
+          "angle": 0
+        }
+      ]
+    },
+    "eraser": {
+      "colors": [],
+      "tips": [
+        {
+          "shape": "round",
+          "size": 18,
+          "thin": 18,
+          "angle": 0,
+          "erase": "object"
+        },
+        {
+          "shape": "round",
+          "size": 18,
+          "thin": 18,
+          "angle": 0,
+          "erase": "precise"
+        }
+      ]
+    },
+    "lasso": {
+      "colors": [
+        "#000000"
+      ],
+      "tips": []
+    },
+    "objects": {
+      "colors": [
+        "#ffffff",
+        "#006edb",
+        "#db0ce7"
+      ],
+      "tips": []
+    }
+  },
+  "debug": true,
+  "settingsVersion": 16,
+  "debugOptions": {
+    "showPoints": false,
+    "showBBoxes": false,
+    "showTouches": false,
+    "showDirty": false,
+    "soloLayer": "all",
+    "smoothTip": true
+  },
+  "smoothing": 0.5,
+  "thinning": 0.55
+}
