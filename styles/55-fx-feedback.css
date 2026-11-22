@@ -1,0 +1,169 @@
+.pn-editor .pn-fx-undo {
+  --pn-fx:
+    59,
+    130,
+    246;
+}
+.pn-editor .pn-fx-redo {
+  --pn-fx:
+    249,
+    115,
+    22;
+}
+.pn-editor .pn-fx-tool {
+  --pn-fx:
+    139,
+    92,
+    246;
+}
+.pn-editor .pn-fx-tap {
+  position: absolute;
+  z-index: 6;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.pn-editor .pn-fx-tap.is-dim {
+  --pn-fx:
+    142,
+    142,
+    147;
+}
+.pn-editor .pn-fx-tap i,
+.pn-editor .pn-fx-tap b {
+  position: absolute;
+  left: -40px;
+  top: -40px;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  opacity: 0;
+  animation-delay: var(--delay, 0ms);
+  animation-fill-mode: both;
+}
+.pn-editor .pn-fx-tap i {
+  background:
+    radial-gradient(
+      circle,
+      rgba(var(--pn-fx), 0.42) 0%,
+      rgba(var(--pn-fx), 0.16) 45%,
+      rgba(var(--pn-fx), 0) 70%);
+  animation-name: pn-tap-glow;
+  animation-duration: 0.62s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.pn-editor .pn-fx-tap b {
+  box-sizing: border-box;
+  border: 2px solid rgba(var(--pn-fx), 0.85);
+  animation-name: pn-tap-ring;
+  animation-duration: 0.55s;
+  animation-timing-function: cubic-bezier(0.15, 0.75, 0.25, 1);
+}
+@keyframes pn-tap-glow {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@keyframes pn-tap-ring {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+.pn-editor .pn-fx-badge {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 9px;
+  border-radius: 16px;
+  background: rgb(var(--pn-fx));
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 18px rgba(var(--pn-fx), 0.4);
+  transform: translate(-50%, 0);
+  animation: pn-badge 1s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.pn-editor .pn-fx-badge.is-dim {
+  --pn-fx:
+    142,
+    142,
+    147;
+  animation-name: pn-badge-no;
+}
+@keyframes pn-badge {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.85);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-50%, -2px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+}
+@keyframes pn-badge-no {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  20% {
+    transform: translate(calc(-50% - 5px), 0);
+  }
+  30% {
+    transform: translate(calc(-50% + 5px), 0);
+  }
+  40% {
+    transform: translate(-50%, 0);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+.pn-editor .pn-fx-toast {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  bottom: calc(var(--pn-sb) + 92px);
+  max-width: calc(100% - 40px);
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--pn-pop);
+  color: var(--pn-fg);
+  font-size: 13px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: pn-fade 0.2s;
+}

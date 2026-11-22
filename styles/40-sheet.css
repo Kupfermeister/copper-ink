@@ -1,0 +1,66 @@
+.pn-editor .pn-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  background: rgba(0, 0, 0, 0.14);
+  animation: pn-fade 0.16s ease-out;
+}
+.pn-editor .pn-sheet-card {
+  position: absolute;
+  padding: 8px 6px 6px;
+  border: 0.5px solid var(--pn-line);
+  border-radius: 20px;
+  background: var(--pn-pop);
+  box-shadow: 0 18px 64px rgba(0, 0, 0, 0.32);
+  animation: pn-pop 0.2s cubic-bezier(0.2, 1.1, 0.4, 1);
+}
+.pn-editor .pn-sheet-row {
+  display: flex;
+  gap: 8px;
+  padding: 6px 8px 8px;
+}
+.pn-editor .pn-sheet-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 10px;
+  border-radius: 14px;
+  font-size: 12px;
+}
+.pn-editor .pn-sheet-tile.is-current {
+  background: var(--pn-hover);
+}
+.pn-editor .pn-mini {
+  width: 64px;
+  height: 90px;
+  border-radius: 3px;
+  background-color: #fff;
+  box-shadow: 0 1px 7px rgba(0, 0, 0, 0.28), inset 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+}
+.pn-editor .pn-mini[data-paper=lined] {
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 11px,
+      rgba(100, 120, 190, 0.5) 11px 12px);
+  background-position: 0 6px;
+}
+.pn-editor .pn-mini[data-paper=grid] {
+  background-image:
+    linear-gradient(rgba(100, 120, 190, 0.4) 1px, transparent 1px),
+    linear-gradient(
+      90deg,
+      rgba(100, 120, 190, 0.4) 1px,
+      transparent 1px);
+  background-size: 8px 8px;
+}
+.pn-editor .pn-mini[data-paper=dots] {
+  background-image: radial-gradient(rgba(90, 105, 150, 0.7) 1px, transparent 1.3px);
+  background-size: 8px 8px;
+}
+@keyframes pn-fade {
+  from {
+    opacity: 0;
+  }
+}

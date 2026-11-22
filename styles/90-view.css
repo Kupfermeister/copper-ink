@@ -1,0 +1,46 @@
+.pn-view.view-content {
+  padding: 0;
+}
+.pn-view .pn-view-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.pn-view .pn-view-meta {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.pn-view .pn-view-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+}
+.pn-view .pn-view-page {
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+}
+.pn-view .pn-view-page canvas {
+  display: block;
+  max-width: 100%;
+}
+.pn-view .pn-view-empty,
+.pn-view .pn-view-error,
+.pn-view .pn-view-error-detail {
+  padding: 16px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.pn-view .pn-view-error {
+  color: var(--text-error);
+}

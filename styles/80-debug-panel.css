@@ -1,0 +1,84 @@
+.pn-debug {
+  position: absolute;
+  left: calc(var(--pn-sl, 0px) + 10px);
+  bottom: calc(var(--pn-sb, 0px) + 10px);
+  z-index: 5;
+  width: 310px;
+  max-width: calc(100vw - 20px);
+  max-height: 55vh;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(18, 18, 20, 0.88);
+  color: #e8e8ea;
+  font:
+    11px/1.45 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pn-debug[hidden] {
+  display: none;
+}
+.pn-debug pre {
+  margin: 4px 0;
+  font: inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.pn-debug-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+}
+.pn-debug-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 0;
+}
+.pn-debug-label {
+  flex: none;
+  width: 130px;
+}
+.pn-debug input[type=range] {
+  flex: 1;
+  min-width: 0;
+  accent-color: #60a5fa;
+}
+.pn-debug-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+.pn-editor .pn-debug button {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.pn-debug-log {
+  max-height: 160px;
+  overflow: auto;
+  opacity: 0.85;
+}
+.pn-debug .pn-debug-hint {
+  margin: -1px 0 5px 20px;
+  color: rgba(232, 232, 234, 0.55);
+  font-size: 10px;
+  line-height: 1.35;
+}
+.pn-debug details.pn-debug-tuning {
+  margin: 6px 0;
+}
+.pn-debug details.pn-debug-tuning > summary {
+  cursor: pointer;
+  padding: 4px 0;
+  font-weight: 600;
+}

@@ -1,0 +1,112 @@
+.pn-editor .pn-fx-page {
+  position: absolute;
+  z-index: 4;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.pn-editor .pn-fx-page.is-new {
+  border: 2px solid var(--pn-blue);
+  background: rgba(59, 130, 246, 0.07);
+  box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.16), 0 0 40px rgba(59, 130, 246, 0.35);
+  animation: pn-page-new 0.85s ease-out forwards;
+}
+.pn-editor .pn-fx-page.is-gone {
+  background: #fff;
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.22);
+  animation: pn-page-gone 0.46s cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+}
+@keyframes pn-page-new {
+  0% {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.01);
+  }
+}
+@keyframes pn-page-gone {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.93) translateY(14px);
+  }
+}
+.pn-editor .pn-undo {
+  --cg: rgba(59, 130, 246, 0.2);
+}
+.pn-editor .pn-redo {
+  --cg: rgba(249, 115, 22, 0.2);
+}
+.pn-editor .pn-tool {
+  --cg: rgba(59, 130, 246, 0.2);
+}
+.pn-editor .pn-btn.is-react {
+  animation: pn-btn-wash 0.9s ease-out;
+}
+.pn-editor .pn-undo.is-react .pn-icon {
+  animation: pn-nudge-back 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pn-editor .pn-redo.is-react .pn-icon {
+  animation: pn-nudge-fwd 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pn-editor .pn-tool.is-react .pn-icon {
+  animation: pn-icon-pop 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pn-editor .pn-btn.is-nope .pn-icon {
+  animation: pn-nope 0.4s ease;
+}
+@keyframes pn-btn-wash {
+  0% {
+    background-color: var(--cg, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@keyframes pn-nudge-back {
+  0% {
+    transform: translateX(3px) rotate(18deg);
+    opacity: 0.55;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes pn-nudge-fwd {
+  0% {
+    transform: translateX(-3px) rotate(-18deg);
+    opacity: 0.55;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes pn-icon-pop {
+  0% {
+    transform: scale(0.82);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pn-nope {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  30% {
+    transform: translateX(-2.5px);
+  }
+  65% {
+    transform: translateX(2px);
+  }
+}

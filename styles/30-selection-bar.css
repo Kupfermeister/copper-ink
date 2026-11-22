@@ -1,0 +1,30 @@
+.pn-editor .pn-selbar {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 0.5px solid var(--pn-line);
+  border-radius: 14px;
+  background: var(--pn-pop);
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.2);
+  animation: pn-pop 0.16s ease-out;
+}
+.pn-editor .pn-selbar[hidden] {
+  display: none;
+}
+.pn-editor .pn-selbar-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px 9px 10px;
+  border-radius: 10px;
+  color: #dc2626;
+  font-size: 14px;
+}
+@keyframes pn-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}

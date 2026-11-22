@@ -1,0 +1,115 @@
+.pn-editor .pn-objbar-btn {
+  padding: 9px 11px;
+  border-radius: 10px;
+  color: var(--pn-fg);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.pn-editor .pn-objbar-btn.is-on {
+  background: var(--pn-blue);
+  color: #fff;
+}
+.pn-editor .pn-objbar-btn.is-danger {
+  color: #dc2626;
+}
+.pn-editor .pn-text-edit {
+  position: absolute;
+  z-index: 6;
+  box-sizing: content-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 1.5px dashed rgba(59, 130, 246, 0.8);
+  border-radius: 0;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  box-shadow: none;
+}
+.pn-editor .pn-opt.is-danger {
+  color: #dc2626;
+}
+.pn-editor .pn-opt-b {
+  font-weight: 700;
+}
+.pn-editor .pn-opt-i {
+  font-style: italic;
+}
+.pn-editor .pn-opt-u {
+  text-decoration: underline;
+}
+.pn-editor .pn-text-edit {
+  white-space: pre-wrap;
+  outline-offset: 2px;
+}
+.pn-editor .pn-page-slot .pn-pagebar-btn {
+  white-space: nowrap;
+}
+.pn-editor .pn-opt {
+  height: 36px;
+  min-width: 36px;
+  margin: 0;
+  padding: 0 10px;
+  justify-content: center;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.pn-editor .pn-opt-font {
+  min-width: 96px;
+  font-size: 16px;
+}
+.pn-editor .pn-opt-group,
+.pn-editor .pn-opt-stepper {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  margin: 0 4px;
+  border-radius: 10px;
+  background: var(--pn-hover);
+}
+.pn-editor .pn-opt-stepper span {
+  min-width: 26px;
+  text-align: center;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.pn-editor .pn-opt-group .pn-opt,
+.pn-editor .pn-opt-stepper .pn-opt {
+  width: 36px;
+  padding: 0;
+  font-size: 16px;
+}
+.pn-editor .pn-opt,
+.pn-editor .pn-opt.is-active {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  outline: none;
+}
+.pn-editor .pn-opt.is-active {
+  background: var(--pn-hover);
+  color: var(--pn-blue);
+  font-weight: 600;
+}
+.pn-editor .pn-opt-group,
+.pn-editor .pn-opt-stepper {
+  margin: 0;
+  background: transparent;
+}
+.pn-editor .pn-toolbar.is-morphing::before {
+  left: var(--pn-morph-over, 0);
+  right: var(--pn-morph-over, 0);
+}
+.pn-editor .pn-toolbar.is-morphing,
+.pn-editor .pn-toolbar.is-morphing .pn-toolbar-scroll {
+  overflow: visible;
+}
+.pn-editor .pn-morph-ghost {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+}
+.pn-editor:focus {
+  outline: none;
+}

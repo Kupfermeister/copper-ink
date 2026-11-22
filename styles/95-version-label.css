@@ -1,0 +1,20 @@
+.pn-editor .pn-version-label {
+  flex: none;
+  max-width: 70px;
+  margin: 0 6px 0 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font:
+    600 10px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pn-editor.is-page-mode .pn-version-label {
+  display: none;
+}

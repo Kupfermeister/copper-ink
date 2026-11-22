@@ -1,0 +1,40 @@
+.pn-editor .pn-debug-entry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  background: var(--pn-hover);
+}
+.pn-editor .pn-debug-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 10px;
+  text-align: left;
+  color: var(--pn-fg);
+}
+.pn-editor .pn-version-tag {
+  margin-left: auto;
+  font:
+    600 12px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+.pn-editor .pn-toggle.pn-switch-only {
+  flex: none;
+  padding: 10px;
+}
+.pn-editor .pn-toggle.pn-switch-only .pn-toggle-label {
+  display: none;
+}
+.pn-editor .pn-field[hidden] {
+  display: none;
+}
+.pn-editor .pn-popover.pn-color-pop {
+  width: 264px;
+}
