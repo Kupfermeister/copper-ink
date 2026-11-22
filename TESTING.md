@@ -1,0 +1,91 @@
+# Manual test checklist
+
+Run on iPad (Obsidian, Apple Pencil) with Copper Ink and Pencil Notes v0.6.0 side by side, using copies of the same vault.
+Every check must match the original exactly: same look, same timing, same messages, same file bytes after save.
+Use the debug panel's Self-test first: every line should read "SELF-TEST PASS".
+
+Build under test: TealMango20 (0.6.0)
+
+## Modes
+- [ ] Open a note and zoom out below about 35% of fit width -> page mode starts, with the hint "Tap a page to select it, double tap to open it..."
+- [ ] Pinch back in past the threshold (x1.12) -> writing mode comes back, and the toolbar pill morphs back
+- [ ] In page mode, tap a page -> "Page N selected. Drag it to move it."; tap a second page -> "N pages selected"
+- [ ] Double tap a page -> animated zoom to fit width, with the page top 72 px below the top
+- [ ] Tap "+" below a page, then tap it again -> "New page" sheet with Blank/Lined/Grid/Dots and Images/PDFs, Camera, Clipboard
+- [ ] Tap the gap between two pages -> "+" marker and an "Add a page here" sheet
+- [ ] Drag a page more than 6 px -> thumbnail and drop target appear; drop -> one undo step "Move page"
+- [ ] Copy then Paste -> toast "Page copied"; pasted page lands in the last selected column
+- [ ] Delete -> button reads "Tap again"; resets after 3 s; disabled when nothing or every page is selected
+- [ ] Paper button -> Dark mode toggle and More panel (page color, lines/dots, default ink, overlay type); applies as one undo step "Paper"
+- [ ] Canvas note -> one endless page, no page mode
+- [ ] Options > Pages: Wide -> view turns 90 degrees left, the selection clears, and the view fits width
+
+## Tools
+- [ ] Ballpoint: draws #111111 size 2 round; line glides into the stored curve over about 200 ms at pen-up
+- [ ] Feather: chisel nib 145 degrees; the stroke is thin/thick by direction
+- [ ] Highlighter: yellow overlay at size 18; crossing strokes darken, not cover; on a dark page it lightens
+- [ ] Fill pen: shows an outline while drawing; fill fades in at pen-up
+- [ ] Eraser (Whole strokes): touching a stroke removes the whole stroke; a grey circle cursor shows the size
+- [ ] Eraser (Precisely): cuts strokes at the eraser edge; the pieces stay as separate strokes
+- [ ] Lasso: loop around strokes -> halo, dashed bounds, and a Delete bar above the selection; drag inside moves them
+- [ ] Lasso modes Touching / Partly / Inside; tap active Partly -> slider 5-95%, default 50%
+- [ ] Lasso selection + tap a color -> the selection is recolored ("Recolor")
+- [ ] Text: tap the page -> text box; Enter = new line; tap outside commits; leaving the box empty removes it
+- [ ] Text options: Font cycles Helvetica/Times/Courier, size -/+ (min 6), B/I/U, Snap to lines, Delete
+- [ ] Text "[[Note|alias]]" shows blue and underlined; tapping it opens the note
+- [ ] Image: Add image -> crop wizard (corners, Rotate 90°, Level, Whole image) -> place step -> image on page; "Crop again" re-crops
+- [ ] Drag the corner handle of an object -> resizes it (images keep their aspect); drag the body more than 4 px -> moves it
+- [ ] Screenshot: drag a rectangle -> notice "Screenshot on the next page" or "...on a new page below"; one undo step
+- [ ] Swatches: tap active -> color popover (SV square, hue, hex, Solid/Overlay, Delete color); the first #111111 is "Default ink" and cannot be edited
+- [ ] Long-press a swatch (350 ms) and drag -> it reorders (not the first)
+- [ ] Tip popover: Ball/Chisel, Size/Thin/Angle sliders; Add tip duplicates; "Delete tip" asks twice
+
+## Undo/redo
+- [ ] Undo/Redo buttons reverse ink, erase, move, recolor, page add/delete/paper, text and image edits
+- [ ] Badge shows "Undo"/"Redo", or "Nothing to undo" dimmed when the history is empty
+- [ ] A new action after an undo clears redo; history keeps 200 steps
+
+## Gestures & input
+- [ ] Two-finger tap -> undo; three-finger tap -> redo; the view does not jump
+- [ ] Double tap with a finger -> eraser for one stroke ("Eraser, 1 stroke"), then the previous tool returns
+- [ ] Pencil barrel/eraser button held -> erases while held
+- [ ] One finger pans with inertia; past the edge it rubber-bands and glides back
+- [ ] Two-finger pinch zooms and pans together (pages 3%-1200%, canvas 5%-1600%)
+- [ ] Resting a palm while writing -> no marks and no pan; the pen lands and cancels any accidental pan or pinch
+- [ ] Draw with finger: auto (only on phones) / on / off; "One finger erases" makes a finger erase when it doesn't draw
+- [ ] Swipe up from the home bar -> no ink and no pan
+- [ ] Keyboard: Cmd+Z, Cmd+Shift+Z / Cmd+Y, P/H/E/L, Delete removes the lasso selection, Esc closes menu -> sheet -> note
+- [ ] Paste an image (Cmd+V) -> it goes on the current page
+
+## Files & storage
+- [ ] Create a note, write, close, reopen -> identical ink; the .ink file is JSON with pencilNotes 2
+- [ ] Open a v0.5 (format 1) note -> loads; it is saved as format 2 on the next edit
+- [ ] Open an empty .ink file -> a new doc with the default layout and paper, saved
+- [ ] Open corrupt JSON -> "Couldn't read this handwritten note (bad-json). The file was left untouched."
+- [ ] Note from a newer version -> "Written by a newer Pencil Notes ... Update the plugin."
+- [ ] Unknown JSON keys survive a save; the same doc saved by both plugins gives the same bytes
+- [ ] Autosave about 1.2 s after writing stops; also on app background and on Back
+- [ ] Reopen a note -> same scroll, zoom and page as before
+- [ ] Edit the file from another device while it is open and unedited -> it reloads
+- [ ] Export: PDF / PNG / New ink note to This vault, Clipboard or Share; a name that exists gets " 2"
+- [ ] Import a PDF with several pages -> progress bar with Stop; pages are inserted below with a background
+
+## Settings
+- [ ] Defaults: layout Pages, paper Blank, folder empty, Open in writing mode Always
+- [ ] Defaults: draw with finger Auto, palm time 400 ms, palm size 0 (auto 64 px)
+- [ ] Change the default paper -> a new note uses it; set a folder -> new notes go there (it is created)
+- [ ] Open in writing mode Never -> preview with an "Edit" button and the page count
+- [ ] Settings from a v0.5 data.json migrate (pageModeAt 0.55 -> 0.35, orientation right -> left)
+
+## Commands
+- [ ] "New handwritten note" (ribbon pencil / command / folder menu) -> Name modal; illegal characters become "-"; duplicates warn
+- [ ] "New handwritten canvas" -> a canvas layout note
+- [ ] "Toggle debug mode" -> notice "Pencil Notes debug mode on (reopen the note)"
+
+## Other UI
+- [ ] Notes and tabs sheet: switch or close tabs, + New tab, browse folders, "New note here"
+- [ ] Options > Debug mode -> panel "Debug TealMango20" with stats updating, the Show and Try these sliders, and Palm rejection
+- [ ] Debug Copy report / Save report -> "Pencil Notes debug report.md" at the vault root
+- [ ] Reset toolbar -> tool presets return to their defaults
+- [ ] Dark page: dark paper, white default ink, swatch "Default ink" shows white
+- [ ] Lined paper 7 mm, grid and dots 5 mm; the pattern hides when zoomed far out
