@@ -84,12 +84,13 @@ export function buildOptionsMenu(ctx: ToolbarCtx, p: HTMLElement): void {
     segmented<Orientation>(
       [
         ['portrait', 'Tall'],
-        ['left', 'Wide (turned left)'],
+        ['left', 'Wide ⟲ left'],
+        ['right', 'Wide ⟳ right'],
       ],
       s.orientation,
       (o) => deps.setOrientation(o),
     ),
-    el('div', 'pn-menu-hint', 'Wide shows every page turned 90° left, to write on it in landscape. Nothing else turns.'),
+    el('div', 'pn-menu-hint', 'Wide shows every page turned 90° to the left or right, to write on it in landscape. Nothing else turns.'),
     section('Fingers'),
     toggle('One finger erases', s.fingerEraser, (v) => set({ fingerEraser: v })),
     gesture('Double tap', 'doubleTap'),

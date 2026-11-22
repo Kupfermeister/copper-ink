@@ -73,7 +73,8 @@ export function createRenderer(
   let rx = NaN;
   let ry = NaN;
   let rz = NaN;
-  let turned = vp.turned;
+  const turnOf = (): number => (vp.turned ? (vp.turnedRight ? 2 : 1) : 0);
+  let turned = turnOf();
   const flashes: DirtyFlash[] = [];
   const queue: DirtyRect[] = [];
   const tileScratch: Scratch = { a: null, b: null };
@@ -203,8 +204,8 @@ export function createRenderer(
       const r = live.update(now);
       if (r && lives.includes(live)) markDirty(live.layer, r);
     }
-    if (vp.turned !== turned) {
-      turned = vp.turned;
+    if (turnOf() !== turned) {
+      turned = turnOf();
       tiles.reset();
       patchLayer.clear();
     }

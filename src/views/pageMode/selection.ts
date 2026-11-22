@@ -243,7 +243,7 @@ export function drawPageOverlay(ctx: PageModeCtx, c: CanvasRenderingContext2D, v
     c.font = `600 ${12 * px}px system-ui, sans-serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    const bx = view.turned ? r.x + 16 * px : r.x + r.w / 2;
+    const bx = view.turnedRight ? r.x + r.w - 16 * px : view.turned ? r.x + 16 * px : r.x + r.w / 2;
     const by = view.turned ? r.y + r.h / 2 : r.y + r.h - 16 * px;
     c.fillStyle = ctx.selected.has(p.id) ? `rgb(${PAGE_ACCENT})` : 'rgba(60, 60, 67, 0.7)';
     c.beginPath();
@@ -251,7 +251,7 @@ export function drawPageOverlay(ctx: PageModeCtx, c: CanvasRenderingContext2D, v
     c.fill();
     c.fillStyle = '#fff';
     c.translate(bx, by);
-    if (view.turned) c.rotate(Math.PI / 2);
+    if (view.turned) c.rotate(view.turnedRight ? -Math.PI / 2 : Math.PI / 2);
     c.fillText(num, 0, 0);
     c.restore();
   }

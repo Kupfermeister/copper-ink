@@ -1,6 +1,6 @@
 import type { Page } from '../../core/types.ts';
 import { newId } from '../../core/doc.ts';
-import { isTurned } from '../../core/layout.ts';
+import { isTurned, isTurnedRight } from '../../core/layout.ts';
 import { themeOf } from '../../core/theme.ts';
 import { pageImageReady } from '../../render/pageImage.ts';
 import { buildVectorPdf } from '../../render/pdfExport.ts';
@@ -31,7 +31,7 @@ async function buildFiles(s: PageModeCtx, format: ExportFormat): Promise<ExportF
   const pages = s.ordered().filter((p) => s.selected.has(p.id));
   if (format === 'pdf') {
     const { pageWidth: W, pageHeight: H } = doc.data;
-    const bytes = buildVectorPdf(pages, W, H, s.deps.settings().additiveDark, isTurned(doc));
+    const bytes = buildVectorPdf(pages, W, H, s.deps.settings().additiveDark, isTurned(doc), isTurnedRight(doc));
     return [{ name: `${host.title}.pdf`, blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }) }];
   }
   if (format === 'ink') {

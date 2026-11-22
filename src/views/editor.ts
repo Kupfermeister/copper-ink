@@ -78,7 +78,7 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
   container.appendChild(root);
   document.body.classList.add('pn-editing');
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  setTurned(doc, settings().orientation === 'left');
+  setTurned(doc, settings().orientation !== 'portrait', settings().orientation === 'right');
 
   const vp = createViewport(doc);
   const renderer = createRenderer(stage, doc, vp, settings, debug);
@@ -183,7 +183,7 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
     setOrientation: (o) => {
       updateSettings({ orientation: o });
       lasso.clearSelection();
-      vp.setTurned(o === 'left');
+      vp.setTurned(o !== 'portrait', o === 'right');
       renderer.invalidate();
       vp.fitWidth();
     },

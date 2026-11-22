@@ -79,8 +79,13 @@ export function createSnipTool(ctx: ToolContext, say: (text: string) => void): T
       out.width = flat.height;
       out.height = flat.width;
       const c = out.getContext('2d') as CanvasRenderingContext2D;
-      c.translate(0, out.height);
-      c.rotate(-Math.PI / 2);
+      if (vp.turnedRight) {
+        c.translate(out.width, 0);
+        c.rotate(Math.PI / 2);
+      } else {
+        c.translate(0, out.height);
+        c.rotate(-Math.PI / 2);
+      }
       c.drawImage(flat, 0, 0);
     }
     const data = out.toDataURL('image/jpeg', 0.92);
@@ -112,8 +117,8 @@ export function createSnipTool(ctx: ToolContext, say: (text: string) => void): T
     const high = (wide * py) / px;
     const w = turned ? high : wide;
     const h = turned ? wide : high;
-    const x = turned ? W - SNIP_MARGIN - w : SNIP_MARGIN;
-    const y = SNIP_MARGIN;
+    const x = turned && !vp.turnedRight ? W - SNIP_MARGIN - w : SNIP_MARGIN;
+    const y = vp.turnedRight ? H - SNIP_MARGIN - h : SNIP_MARGIN;
     const obj: ImageObject = { type: 'image', id: newId(), x, y, w, h, turned, data, px, py };
     cmds.push(new SetObjectsCommand('Screenshot', page.id, [...objectsOf(page), obj]));
     ctx.history.exec(new CompositeCommand('Screenshot', cmds));

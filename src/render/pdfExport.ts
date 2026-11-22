@@ -101,6 +101,7 @@ export function buildVectorPdf(
   H: number,
   additiveDark: number,
   turned: boolean,
+  right = false,
 ): Uint8Array {
   const specs: PdfPage[] = pages.map((p) => {
     const images: PdfImage[] = [];
@@ -112,7 +113,12 @@ export function buildVectorPdf(
     }
     objectsOf(p).forEach((o, idx) => {
       content += 'q ';
-      content += o.turned ? `0 1 -1 0 ${o.x + o.w} ${o.y} cm\n` : `1 0 0 1 ${o.x} ${o.y} cm\n`;
+      content +=
+        o.turned && right
+          ? `0 -1 1 0 ${o.x} ${o.y + o.h} cm\n`
+          : o.turned
+            ? `0 1 -1 0 ${o.x + o.w} ${o.y} cm\n`
+            : `1 0 0 1 ${o.x} ${o.y} cm\n`;
       const size = contentSize(o);
       if (o.type === 'image') {
         const name = `Ob${idx}`;
@@ -149,7 +155,7 @@ export function buildVectorPdf(
     return {
       w: W * 0.75,
       h: H * 0.75,
-      rotate: turned ? 90 : 0,
+      rotate: turned ? (right ? 270 : 90) : 0,
       boxW: W,
       boxH: H,
       content,

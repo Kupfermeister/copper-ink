@@ -2,6 +2,7 @@
 import type { Page } from '../../core/types.ts';
 import type { QuadPt } from '../../core/imageMath.ts';
 import { newId } from '../../core/doc.ts';
+import { turnsRight } from '../../core/layout.ts';
 import { contentSize, objectsOf, type ImageObject } from '../../core/objects.ts';
 import { warp } from '../../render/imageOps.ts';
 import { imageFileToCanvas, pickFiles } from '../kit/filePicker.ts';
@@ -56,7 +57,7 @@ export async function recrop(env: ObjectsEnv, root: HTMLElement, page: Page, o: 
     const made = cropped(src, res.recipe.quad);
     const c = contentSize(o);
     const ch = (c.w * made.py) / made.px;
-    const box = o.turned ? { x: o.x + o.w - ch, w: ch, h: c.w } : { w: c.w, h: ch };
+    const box = o.turned && turnsRight() ? { w: ch, h: c.w } : o.turned ? { x: o.x + o.w - ch, w: ch, h: c.w } : { w: c.w, h: ch };
     const next: CroppableImage = { ...o, ...box, data: made.data, px: made.px, py: made.py, orig: o.orig ?? o.data, quad: res.recipe.quad };
     env.replace(page, next, 'Crop');
     env.ctx.renderer.invalidate();

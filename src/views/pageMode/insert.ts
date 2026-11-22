@@ -38,9 +38,12 @@ export function slots(s: PageModeCtx): Slot[] {
   return [...out.values()];
 }
 
-/** Slots drawn with a "+": below a page, right of the last column, or one a tap uncovered. */
+/**
+ * Slots drawn with a "+": right of the last column, or one a tap uncovered. The spots below each column stay
+ * invisible until a first tap there shows them (the next tap adds the page).
+ */
 export function slotShown(s: PageModeCtx, slot: Slot): boolean {
-  return s.revealed === `s${slot.col},${slot.row}` || slot.kind === 'below'
+  return s.revealed === `s${slot.col},${slot.row}`
     ? true
     : slot.kind === 'right' &&
         s

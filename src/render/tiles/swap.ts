@@ -3,7 +3,7 @@ import type { Tile, TileCache, TileDrawOp } from './cache.ts';
 
 /** Fade-in opacity of a tile at time `now`. */
 export function fadeAlpha<C>(cache: TileCache<C>, e: Tile<C>, now: number): number {
-  if (!e.fades) return 1;
+  if (!e.fades || cache.o.fadeMs <= 0) return 1;
   const o = (now - e.readyAt) / cache.o.fadeMs;
   return o >= 1 ? 1 : o <= 0 ? 0 : o;
 }
@@ -89,8 +89,10 @@ export function buildDrawList<C>(cache: TileCache<C>, now: number): TileDrawOp<C
   const rank = (a: number): number => (a < o ? a : a > o ? 1e3 + a : 1e4);
   const s = cache.listTmp;
   s.length = 0;
+  const backs = r ? null : cache.backups();
   for (const a of cache.all) {
     if (!a.c || !cache.drawable(a.l) || !cache.visible(a)) continue;
+    if (a.l !== o && backs && !backs.has(a.l)) continue;
     if (a.l !== o && (r || cache.levelCovers(o, cache.clipToView(a), now, true, false))) continue;
     s.push(a);
   }

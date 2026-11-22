@@ -136,8 +136,6 @@ export function rebuild<C>(cache: TileCache<C>): void {
     cache.cellsOf(cache.tgt, { x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w * 2, h: e.h * 2 }, 3, t, o, true);
     const s = { x: e.x - 3 * r, y: e.y - 3 * r, w: e.w + 6 * r, h: e.h + 6 * r };
     cache.cellsOf(i, s, 3.1, t, o, true);
-    const a = Math.max(cache.o.minLevel, i - cache.o.levelsPerOctave);
-    if (a !== i) cache.cellsOf(a, s, 3.2, t, o, true);
     const l = Math.max(cache.o.minLevel, cache.tgt - cache.o.levelsPerOctave);
     if (l !== cache.tgt) cache.cellsOf(l, e, 3.3, t, o, true);
   }
@@ -211,7 +209,7 @@ export function renderTile<C>(cache: TileCache<C>, level: number, tx: number, ty
     cache.all.push(s);
   }
   let u = false;
-  if (!noFade && !cache.quiet && cache.visible(s)) {
+  if (!noFade && !cache.quiet && cache.o.fadeMs > 0 && cache.visible(s)) {
     const c = cache.clipToView(s);
     u = c.w > 0 && c.h > 0 && cache.coveredByAny(c, a, level, l / 4);
   }

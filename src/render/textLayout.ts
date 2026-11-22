@@ -1,4 +1,5 @@
 import { contentSize, fontOf, type TextObject } from '../core/objects.ts';
+import { turnsRight } from '../core/layout.ts';
 import { parseRuns, WIKILINK_RE, type RunStyle } from '../core/richText.ts';
 import type { Page, Point } from '../core/types.ts';
 import { patternLines, PAPER_SPACING } from './paper.ts';
@@ -101,8 +102,9 @@ export function textBoxMetrics(o: TextObject, page: Pick<Page, 'paper'>, pageW: 
 /** The wiki-link target under page point `p`, if any. */
 export function linkAt(o: TextObject, page: Pick<Page, 'paper'>, pageW: number, pageH: number, p: Point): string | null {
   if (!o.text.includes('[[')) return null;
-  const x = o.turned ? p.y - o.y : p.x - o.x;
-  const y = o.turned ? o.x + o.w - p.x : p.y - o.y;
+  const right = o.turned && turnsRight();
+  const x = right ? o.y + o.h - p.y : o.turned ? p.y - o.y : p.x - o.x;
+  const y = right ? p.x - o.x : o.turned ? o.x + o.w - p.x : p.y - o.y;
   const t = layoutText(o, page, pageW, pageH);
   for (let l = 0; l < t.lines.length; l++)
     if (!(y < t.baselines[l] - o.size || y > t.baselines[l] + o.size * 0.3)) {

@@ -1,5 +1,6 @@
 import { contentSize, fontOf, objectsHidden, objectsOf, type PageObject } from '../core/objects.ts';
 import type { Page } from '../core/types.ts';
+import { turnsRight } from '../core/layout.ts';
 import { dataImage } from './pageImage.ts';
 import { layoutText } from './textLayout.ts';
 
@@ -16,7 +17,10 @@ export function drawObject(
   onLoad?: () => void,
 ): void {
   ctx.save();
-  if (o.turned) {
+  if (o.turned && turnsRight()) {
+    ctx.translate(o.x, o.y + o.h);
+    ctx.rotate(-Math.PI / 2);
+  } else if (o.turned) {
     ctx.translate(o.x + o.w, o.y);
     ctx.rotate(Math.PI / 2);
   } else ctx.translate(o.x, o.y);

@@ -24,7 +24,7 @@ export interface TileHost {
 export function createTiles(h: TileHost): { tiles: TileCache<HTMLCanvasElement>; pool: HTMLCanvasElement[] } {
   const { doc, vp } = h;
   function tileMatrix(r: Rect, s: number): SceneMatrix {
-    return vp.turned ? [0, -s, s, 0, -r.x * s, -r.y * s] : [s, 0, 0, s, -r.x * s, -r.y * s];
+    return vp.matrix(r.x, r.y, s);
   }
 
   const pool: HTMLCanvasElement[] = [];

@@ -28,16 +28,26 @@ export const turnedDocs = new WeakSet<InkDoc>();
  * Turned pages are shown rotated 90° left (Viewport): next-row pages must then come out below on screen and next-column
  * ones to the right, which in world space means rows run along -x and columns along +y.
  */
-export function setTurned(doc: InkDoc, on: boolean): void {
+export function setTurned(doc: InkDoc, on: boolean, right = false): void {
   if (on && doc.layout === 'pages') turnedDocs.add(doc);
   else turnedDocs.delete(doc);
+  if (on && right) rightDocs.add(doc);
+  else rightDocs.delete(doc);
+  turnRight = on && right;
   gridCache.delete(doc);
 }
 
 export const isTurned = (doc: InkDoc): boolean => turnedDocs.has(doc);
+/** Turned 90° right instead of left: rows then run along +x and columns along -y. */
+export const rightDocs = new WeakSet<InkDoc>();
+export const isTurnedRight = (doc: InkDoc): boolean => turnedDocs.has(doc) && rightDocs.has(doc);
+/** Direction of the last turn set (one editor at a time); objects use it to draw their content upright. */
+let turnRight = false;
+export const turnsRight = (): boolean => turnRight;
 
 /** World offset from a page's rect to the grid cell (dc, dr) away. */
 export function cellOffset(doc: InkDoc, r: Rect, dc: number, dr: number): Point {
+  if (isTurnedRight(doc)) return { x: dr * (r.w + PAGE_GAP), y: -dc * (r.h + PAGE_GAP) };
   return isTurned(doc)
     ? { x: -dr * (r.w + PAGE_GAP), y: dc * (r.h + PAGE_GAP) }
     : { x: dc * (r.w + PAGE_GAP), y: dr * (r.h + PAGE_GAP) };
@@ -82,6 +92,7 @@ export function pageOrigin(doc: InkDoc, index: number): Point {
   const p = doc.data.pages[index];
   if (doc.layout === 'canvas' || !p) return { x: 0, y: 0 };
   const g = grid(doc);
+  if (isTurnedRight(doc)) return { x: g.rowY[p.row], y: -g.colX[p.col] - pageSize(doc, p).h };
   return isTurned(doc)
     ? { x: -g.rowY[p.row] - pageSize(doc, p).w, y: g.colX[p.col] }
     : { x: g.colX[p.col] + (g.colW[p.col] - pageSize(doc, p).w) / 2, y: g.rowY[p.row] };

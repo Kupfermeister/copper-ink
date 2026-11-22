@@ -1,6 +1,6 @@
 // Shared state of the objects tool, plus hit testing, moving/resizing and the selection overlay.
 import type { Page, Point, Rect, Unsub } from '../../core/types.ts';
-import { locate, pageOrigin } from '../../core/layout.ts';
+import { locate, pageOrigin, turnsRight } from '../../core/layout.ts';
 import { contentSize, objectsOf, type PageObject, type TextObject } from '../../core/objects.ts';
 import { drawObject } from '../../render/pageObjects.ts';
 import { layoutText } from '../../render/textLayout.ts';
@@ -70,11 +70,17 @@ export interface ObjectsEnv {
 /** Real text height, so the box hugs the text. */
 export function fitted(env: ObjectsEnv, o: TextObject, page: Page): TextObject {
   const h = layoutText(o, page, env.W(), env.H()).height;
+  if (o.turned && turnsRight()) return { ...o, w: h };
   return o.turned ? { ...o, x: o.x + o.w - h, w: h } : { ...o, h };
 }
 
 /** The handle sits at the box's bottom right as seen on screen. */
-export const handleOf = (o: PageObject): Point => (o.turned ? { x: o.x, y: o.y + o.h } : { x: o.x + o.w, y: o.y + o.h });
+export const handleOf = (o: PageObject): Point =>
+  o.turned && turnsRight()
+    ? { x: o.x + o.w, y: o.y }
+    : o.turned
+      ? { x: o.x, y: o.y + o.h }
+      : { x: o.x + o.w, y: o.y + o.h };
 
 export function hitAt(env: ObjectsEnv, w: Point): ObjectHit | null {
   const { doc, vp } = env.ctx;
@@ -138,12 +144,14 @@ export function dragged<T extends PageObject>(o: T, from: Point, to: Point, resi
   if (!resize) return { ...o, x: o.x + dx, y: o.y + dy };
   // Width and height as seen on screen; the opposite corner stays.
   const c = contentSize(o);
-  let cw = Math.max(MIN_OBJECT_SIZE, c.w + (o.turned ? dy : dx));
-  let ch = Math.max(MIN_OBJECT_SIZE, c.h + (o.turned ? -dx : dy));
+  const right = o.turned && turnsRight();
+  let cw = Math.max(MIN_OBJECT_SIZE, c.w + (right ? -dy : o.turned ? dy : dx));
+  let ch = Math.max(MIN_OBJECT_SIZE, c.h + (right ? dx : o.turned ? -dx : dy));
   if (o.type === 'image') {
     const k = Math.max(cw / c.w, ch / c.h);
     cw = c.w * k;
     ch = c.h * k;
   }
+  if (right) return { ...o, y: o.y + o.h - cw, w: ch, h: cw };
   return o.turned ? { ...o, x: o.x + o.w - ch, w: ch, h: cw } : { ...o, w: cw, h: ch };
 }

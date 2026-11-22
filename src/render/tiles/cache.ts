@@ -119,7 +119,7 @@ export class TileCache<C> {
     this.o = {
       tilePx: 256,
       levelsPerOctave: 4,
-      fadeMs: 500,
+      fadeMs: 0,
       maxBytes: 67108864,
       minLevel: -48,
       maxLevel: 48,
@@ -162,6 +162,8 @@ export class TileCache<C> {
     if (!same) this.quiet = false;
     let i = this.ideal(e.scale);
     if (this.hasView && i < this.tgt && e.scale / this.scaleOf(this.tgt) >= KEEP_LEVEL_RATIO) i = this.tgt;
+    // While the fingers move, the tiles on screen are only scaled: no new level until the zoom is off by an octave.
+    if (this.hasView && e.interacting && Math.abs(i - this.tgt) < this.o.levelsPerOctave) i = this.tgt;
     const levelChanged = i !== this.tgt || !this.hasView;
     if (this.hasView && i < this.tgt) {
       if (this.pinL < 0) {
@@ -189,6 +191,24 @@ export class TileCache<C> {
   drawable(level: number): boolean {
     return level <= this.tgt + this.o.fineWindow || level === this.pinL;
   }
+  /**
+   * Levels shown behind the target: the coarse anchor (one tile spans the view) and the one ready level closest to the
+   * target (finer wins: it is sharper), so never more than three layers are drawn.
+   */
+  backups(): Set<number> {
+    const out = this.backupTmp;
+    out.clear();
+    out.add(this.anchor());
+    if (this.pinL >= 0) out.add(this.pinL);
+    let best = Number.NaN;
+    for (const l of this.readyLevels(this.tgt)) {
+      if (l === this.pinL) continue;
+      if (Number.isNaN(best) || Math.abs(l - this.tgt) < Math.abs(best - this.tgt) || (Math.abs(l - this.tgt) === Math.abs(best - this.tgt) && l > best)) best = l;
+    }
+    if (!Number.isNaN(best)) out.add(best);
+    return out;
+  }
+  backupTmp = new Set<number>();
   alpha(e: Tile<C>, now: number): number {
     return fadeAlpha(this, e, now);
   }

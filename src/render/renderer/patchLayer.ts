@@ -84,7 +84,7 @@ export function createPatchLayer(h: PatchHost) {
 
   function viewMatrix(): SceneMatrix {
     const s = vp.zoom * vp.dpr;
-    return vp.turned ? [0, -s, s, 0, -vp.x * s, -vp.y * s] : [s, 0, 0, s, -vp.x * s, -vp.y * s];
+    return vp.matrix(vp.x, vp.y, s);
   }
 
   function worldOfDevice(d: Rect): Rect {

@@ -1,6 +1,6 @@
 import { ZOOM_LIMITS } from '../core/constants.ts';
 import { Emitter } from '../core/emitter.ts';
-import { contentBounds, isTurned, setTurned } from '../core/layout.ts';
+import { contentBounds, isTurned, isTurnedRight, setTurned } from '../core/layout.ts';
 import type { InkDoc, Point, Rect, Unsub, ViewState } from '../core/types.ts';
 
 /** fitWidth never zooms in beyond this (a wide desktop window would otherwise blow the page up). */
@@ -14,6 +14,8 @@ export const RUBBER_ZOOM = 0.3;
 export const SETTLE_MS = 70;
 /** Zoomed out as far as allowed, a page is this share of its fit-to-width size. */
 export const MIN_ZOOM_SHARE = 0.08;
+/** Largest zoom factor a single pinch / wheel event may apply. */
+export const MAX_ZOOM_STEP = 1.35;
 
 export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -48,11 +50,27 @@ export function createViewport(doc: InkDoc) {
    * The camera works in "view space": world space, turned 90° left when the pages are turned. (x, y) is the view-space
    * point at screen (0,0); only world <-> view conversions know about the turn.
    */
-  const toView = (w: Point): Point => (isTurned(doc) ? { x: w.y, y: -w.x } : { x: w.x, y: w.y });
+  const toView = (w: Point): Point =>
+    isTurnedRight(doc) ? { x: -w.y, y: w.x } : isTurned(doc) ? { x: w.y, y: -w.x } : { x: w.x, y: w.y };
   const viewRect = (r: Rect): Rect =>
-    isTurned(doc) ? { x: r.y, y: -(r.x + r.w), w: r.h, h: r.w } : { x: r.x, y: r.y, w: r.w, h: r.h };
+    isTurnedRight(doc)
+      ? { x: -(r.y + r.h), y: r.x, w: r.h, h: r.w }
+      : isTurned(doc)
+        ? { x: r.y, y: -(r.x + r.w), w: r.h, h: r.w }
+        : { x: r.x, y: r.y, w: r.w, h: r.h };
   const worldRect = (v: Rect): Rect =>
-    isTurned(doc) ? { x: -(v.y + v.h), y: v.x, w: v.h, h: v.w } : { x: v.x, y: v.y, w: v.w, h: v.h };
+    isTurnedRight(doc)
+      ? { x: v.y, y: -(v.x + v.w), w: v.h, h: v.w }
+      : isTurned(doc)
+        ? { x: -(v.y + v.h), y: v.x, w: v.h, h: v.w }
+        : { x: v.x, y: v.y, w: v.w, h: v.h };
+  /** Canvas matrix from world to device px for a view rect starting at (vx, vy), s device px per unit. */
+  const matrix = (vx: number, vy: number, s: number): [number, number, number, number, number, number] =>
+    isTurnedRight(doc)
+      ? [0, s, -s, 0, -vx * s, -vy * s]
+      : isTurned(doc)
+        ? [0, -s, s, 0, -vx * s, -vy * s]
+        : [s, 0, 0, s, -vx * s, -vy * s];
   const fitZoom = (): number =>
     clamp(
       (width - 2 * FIT_MARGIN) / (isTurned(doc) ? doc.data.pageHeight : doc.data.pageWidth),
@@ -101,6 +119,8 @@ export function createViewport(doc: InkDoc) {
     return sign * (inside + ((M * raw) / (M + raw) - p0) / unit);
   }
 
+  /** Screen point of the last zoom, so the glide back zooms around it. */
+  let focus: Point | null = null;
   let settleRaf = 0;
   function stopSettle(): void {
     if (settleRaf) window.cancelAnimationFrame(settleRaf);
@@ -146,7 +166,7 @@ export function createViewport(doc: InkDoc) {
     screenToWorld(s: Point): Point {
       const u = s.x / zoom + x;
       const v = s.y / zoom + y;
-      return isTurned(doc) ? { x: -v, y: u } : { x: u, y: v };
+      return isTurnedRight(doc) ? { x: v, y: -u } : isTurned(doc) ? { x: -v, y: u } : { x: u, y: v };
     },
 
     worldToScreen(w: Point): Point {
@@ -170,17 +190,30 @@ export function createViewport(doc: InkDoc) {
 
     zoomAt(screen: Point, factor: number): void {
       if (!(factor > 0) || !Number.isFinite(factor) || !Number.isFinite(screen.x) || !Number.isFinite(screen.y)) return;
+      // One event never zooms by more than this (fingers merging or landing again can make the spread jump).
+      factor = clamp(factor, 1 / MAX_ZOOM_STEP, MAX_ZOOM_STEP);
       const lf = rubber(Math.log(zoom), Math.log(factor), Math.log(minZoom()), Math.log(limits.max), 1, RUBBER_ZOOM);
       const nz = zoom * Math.exp(lf);
-      store(x + screen.x / zoom - screen.x / nz, y + screen.y / zoom - screen.y / nz, nz);
+      focus = { x: clamp(screen.x, 0, width), y: clamp(screen.y, 0, height) };
+      // The zoom point is kept, but the view never leaves the pages by more than the rubber band.
+      const r = ranges(nz);
+      const m = RUBBER_PX / nz;
+      store(
+        clamp(x + screen.x / zoom - screen.x / nz, r.x0 - m, r.x1 + m),
+        clamp(y + screen.y / zoom - screen.y / nz, r.y0 - m, r.y1 + m),
+        nz,
+      );
     },
 
     settle(): void {
       stopSettle();
       const nz = clamp(zoom, minZoom(), limits.max);
-      // Zooming back keeps the middle of the screen where it is.
-      const cx = x + width / (2 * zoom) - width / (2 * nz);
-      const cy = y + height / (2 * zoom) - height / (2 * nz);
+      // Zooming back keeps the point under the fingers where it is (else the middle of the screen).
+      const fx = focus ? focus.x : width / 2;
+      const fy = focus ? focus.y : height / 2;
+      focus = null;
+      const cx = x + fx / zoom - fx / nz;
+      const cy = y + fy / zoom - fy / nz;
       const r = ranges(nz);
       const tx = clamp(cx, r.x0, r.x1);
       const ty = clamp(cy, r.y0, r.y1);
@@ -226,18 +259,22 @@ export function createViewport(doc: InkDoc) {
     get turned() {
       return isTurned(doc);
     },
-    setTurned(on: boolean): void {
-      setTurned(doc, on);
+    /** Turned pages turn right instead of left. */
+    get turnedRight() {
+      return isTurnedRight(doc);
+    },
+    setTurned(on: boolean, right = false): void {
+      setTurned(doc, on, right);
       changes.emit();
     },
+    matrix,
     viewRect,
     worldRect,
     fitZoom,
 
     applyTo(ctx: CanvasRenderingContext2D): void {
-      const s = zoom * dpr;
-      if (isTurned(doc)) ctx.setTransform(0, -s, s, 0, -x * s, -y * s);
-      else ctx.setTransform(s, 0, 0, s, -x * s, -y * s);
+      const [a, b, c, d, e, f] = matrix(x, y, zoom * dpr);
+      ctx.setTransform(a, b, c, d, e, f);
     },
 
     onChange(fn: () => void): Unsub {

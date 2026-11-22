@@ -2,8 +2,8 @@ import type { Layout, PaperStyle, ViewState } from '../../core/types.ts';
 import type { SettingsSection } from './index.ts';
 
 export type AutoOpenEditor = 'mobile' | 'always' | 'never';
-/** 'left': pages are shown turned 90° left, so they are wide; only the pages turn, never the UI. */
-export type Orientation = 'portrait' | 'left';
+/** 'left' / 'right': pages are shown turned 90° left / right, so they are wide; only the pages turn, never the UI. */
+export type Orientation = 'portrait' | 'left' | 'right';
 
 /** Per-file view remembered when the editor closes (InkView.rememberView keeps the last 60). */
 export interface SavedView extends ViewState {

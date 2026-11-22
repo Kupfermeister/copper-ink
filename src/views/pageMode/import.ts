@@ -1,5 +1,5 @@
 import { newPage } from '../../core/doc.ts';
-import { isTurned } from '../../core/layout.ts';
+import { isTurned, isTurnedRight } from '../../core/layout.ts';
 import type { PageMove } from '../../core/types.ts';
 import { PlacePagesCommand } from '../../core/commands/pages.ts';
 import { composePage, type ImportRecipe } from '../../render/imageOps.ts';
@@ -63,8 +63,13 @@ function compose(s: PageModeCtx, src: HTMLCanvasElement, recipe: ImportRecipe, q
     out.width = page.height;
     out.height = page.width;
     const c = out.getContext('2d') as CanvasRenderingContext2D;
-    c.translate(out.width, 0);
-    c.rotate(Math.PI / 2);
+    if (isTurnedRight(s.doc)) {
+      c.translate(0, out.height);
+      c.rotate(-Math.PI / 2);
+    } else {
+      c.translate(out.width, 0);
+      c.rotate(Math.PI / 2);
+    }
     c.drawImage(page, 0, 0);
   }
   const img = { data: out.toDataURL('image/jpeg', quality.q), w: out.width, h: out.height };

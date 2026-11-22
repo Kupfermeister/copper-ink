@@ -6,8 +6,8 @@ export type NoteLayout = 'pages' | 'canvas';
 export type NotePaper = 'blank' | 'lined' | 'grid' | 'dots';
 /** 'mobile' = only on iPad/iPhone. */
 export type AutoOpenEditor = 'mobile' | 'always' | 'never';
-/** 'left': pages are shown turned 90° left, so they are wide; only the pages turn, never the UI. */
-export type Orientation = 'portrait' | 'left';
+/** 'left' / 'right': pages are shown turned 90° left / right, so they are wide; only the pages turn, never the UI. */
+export type Orientation = 'portrait' | 'left' | 'right';
 
 /** Remembered scroll/zoom (and preview page) of one note, keyed by vault path in `Settings.views`. */
 export interface RememberedView {
