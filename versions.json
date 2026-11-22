@@ -1,0 +1,175 @@
+{
+  "history": [
+    {
+      "index": 1,
+      "name": "BlueMango1",
+      "color": "Blue",
+      "fruit": "Mango",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 2,
+      "name": "GreenKiwi2",
+      "color": "Green",
+      "fruit": "Kiwi",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 3,
+      "name": "VioletPlum3",
+      "color": "Violet",
+      "fruit": "Plum",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 4,
+      "name": "OrangeFig4",
+      "color": "Orange",
+      "fruit": "Fig",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 5,
+      "name": "TealLime5",
+      "color": "Teal",
+      "fruit": "Lime",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 6,
+      "name": "PinkPear6",
+      "color": "Pink",
+      "fruit": "Pear",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 7,
+      "name": "CyanMelon7",
+      "color": "Cyan",
+      "fruit": "Melon",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 8,
+      "name": "RedBerry8",
+      "color": "Red",
+      "fruit": "Berry",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 9,
+      "name": "GoldPeach9",
+      "color": "Gold",
+      "fruit": "Peach",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 10,
+      "name": "IndigoGrape10",
+      "color": "Indigo",
+      "fruit": "Grape",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 11,
+      "name": "LimeMango11",
+      "color": "Lime",
+      "fruit": "Mango",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 12,
+      "name": "CoralPapaya12",
+      "color": "Coral",
+      "fruit": "Papaya",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 13,
+      "name": "MintCherry13",
+      "color": "Mint",
+      "fruit": "Cherry",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 15,
+      "name": "RoseQuince15",
+      "color": "Rose",
+      "fruit": "Quince",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 16,
+      "name": "AmberLychee16",
+      "color": "Amber",
+      "fruit": "Lychee",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 17,
+      "name": "TealGuava17",
+      "color": "Teal",
+      "fruit": "Guava",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 18,
+      "name": "AmberPlum18",
+      "color": "Amber",
+      "fruit": "Plum",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 19,
+      "name": "IndigoKiwi19",
+      "color": "Indigo",
+      "fruit": "Kiwi",
+      "semver": null,
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 20,
+      "name": "TealMango20",
+      "color": "Teal",
+      "fruit": "Mango",
+      "semver": "0.6.0",
+      "date": null,
+      "summary": "Pencil Notes era (recovered from chat logs)"
+    }
+  ]
+}
