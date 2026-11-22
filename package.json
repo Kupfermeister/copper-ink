@@ -4,7 +4,14 @@
   "private": true,
   "description": "Handwritten notes for Apple Pencil in Obsidian",
   "type": "module",
-  "scripts": {},
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.core.json && tsc -p scripts/tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "build": "tsx scripts/build.ts",
+    "dev": "tsx scripts/build.ts --watch",
+    "ship": "tsx scripts/ship.ts"
+  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.6",
@@ -18,5 +25,8 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.73.0",
     "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3"
   }
 }

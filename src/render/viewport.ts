@@ -1,0 +1,247 @@
+import { ZOOM_LIMITS } from '../core/constants.ts';
+import { Emitter } from '../core/emitter.ts';
+import { contentBounds, isTurned, setTurned } from '../core/layout.ts';
+import type { InkDoc, Point, Rect, Unsub, ViewState } from '../core/types.ts';
+
+/** fitWidth never zooms in beyond this (a wide desktop window would otherwise blow the page up). */
+export const FIT_MAX_ZOOM = 3;
+/** Screen px left on each side of the page when fitting its width. */
+export const FIT_MARGIN = 10;
+/** Rubber band: how far past a limit the view can be stretched (screen px / log zoom). */
+export const RUBBER_PX = 130;
+export const RUBBER_ZOOM = 0.3;
+/** Time constant of the glide back inside the limits, ms. */
+export const SETTLE_MS = 70;
+/** Zoomed out as far as allowed, a page is this share of its fit-to-width size. */
+export const MIN_ZOOM_SHARE = 0.08;
+
+export function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+export function finiteOr(v: number | undefined, fallback: number): number {
+  return v !== undefined && Number.isFinite(v) ? v : fallback;
+}
+
+interface Ranges {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/**
+ * Camera over the doc's world space. The view may go anywhere as long as the middle of the screen is on the area the
+ * pages span. Past the limits panBy / zoomAt get heavier (rubber band), and settle() glides back inside.
+ */
+export function createViewport(doc: InkDoc) {
+  const limits = ZOOM_LIMITS[doc.layout];
+  const changes = new Emitter<void>();
+  let x = 0;
+  let y = 0;
+  let zoom = 1;
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+
+  /*
+   * The camera works in "view space": world space, turned 90° left when the pages are turned. (x, y) is the view-space
+   * point at screen (0,0); only world <-> view conversions know about the turn.
+   */
+  const toView = (w: Point): Point => (isTurned(doc) ? { x: w.y, y: -w.x } : { x: w.x, y: w.y });
+  const viewRect = (r: Rect): Rect =>
+    isTurned(doc) ? { x: r.y, y: -(r.x + r.w), w: r.h, h: r.w } : { x: r.x, y: r.y, w: r.w, h: r.h };
+  const worldRect = (v: Rect): Rect =>
+    isTurned(doc) ? { x: -(v.y + v.h), y: v.x, w: v.h, h: v.w } : { x: v.x, y: v.y, w: v.w, h: v.h };
+  const fitZoom = (): number =>
+    clamp(
+      (width - 2 * FIT_MARGIN) / (isTurned(doc) ? doc.data.pageHeight : doc.data.pageWidth),
+      limits.min,
+      Math.min(FIT_MAX_ZOOM, limits.max),
+    );
+  const minZoom = (): number =>
+    doc.layout === 'pages' && width > 0 ? Math.max(limits.min, fitZoom() * MIN_ZOOM_SHARE) : limits.min;
+
+  /** Allowed x and y range at zoom z: the middle of the screen stays on the pages. */
+  function ranges(z: number): Ranges {
+    if (doc.layout !== 'pages' || width <= 0 || height <= 0)
+      return { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity };
+    const c = viewRect(contentBounds(doc));
+    const mx = width / (2 * z);
+    const my = height / (2 * z);
+    return { x0: c.x - mx, x1: c.x + c.w - mx, y0: c.y - my, y1: c.y + c.h - my };
+  }
+
+  function store(nx: number, ny: number, nz: number, resized = false): void {
+    if (!resized && nx === x && ny === y && nz === zoom) return;
+    x = nx;
+    y = ny;
+    zoom = nz;
+    changes.emit();
+  }
+
+  /** Clamps and stores the camera; emits when anything changed (or `resized`, since the size already did). */
+  function update(nx: number, ny: number, nz: number, resized = false): void {
+    nz = clamp(nz, minZoom(), limits.max);
+    const r = ranges(nz);
+    store(clamp(nx, r.x0, r.x1), clamp(ny, r.y0, r.y1), nz, resized);
+  }
+
+  /**
+   * A push of `d` from `v`: full inside [lo, hi]; past a limit the stretch p follows p = M * raw / (M + raw), so it
+   * never gets past M (screen units: value * unit).
+   */
+  function rubber(v: number, d: number, lo: number, hi: number, unit: number, M: number): number {
+    const sign = d > 0 ? 1 : -1;
+    const room = ((d > 0 ? hi : lo) - v) * sign;
+    if (d === 0 || Math.abs(d) <= room) return d;
+    const inside = Math.max(0, room);
+    const p0 = Math.min(0.999 * M, Math.max(0, -room) * unit);
+    const raw = p0 / (1 - p0 / M) + (Math.abs(d) - inside) * unit;
+    return sign * (inside + ((M * raw) / (M + raw) - p0) / unit);
+  }
+
+  let settleRaf = 0;
+  function stopSettle(): void {
+    if (settleRaf) window.cancelAnimationFrame(settleRaf);
+    settleRaf = 0;
+  }
+
+  return {
+    get x() {
+      return x;
+    },
+    get y() {
+      return y;
+    },
+    get zoom() {
+      return zoom;
+    },
+    get width() {
+      return width;
+    },
+    get height() {
+      return height;
+    },
+    get dpr() {
+      return dpr;
+    },
+
+    setSize(w: number, h: number, d: number): void {
+      if (!(w >= 0 && h >= 0 && d > 0) || !Number.isFinite(w + h + d) || (w === width && h === height && d === dpr))
+        return;
+      let nx = x;
+      let ny = y;
+      // Before the first real size there is no on-screen center to preserve.
+      if (width > 0 && height > 0) {
+        nx += (width - w) / (2 * zoom);
+        ny += (height - h) / (2 * zoom);
+      }
+      width = w;
+      height = h;
+      dpr = d;
+      update(nx, ny, zoom, true);
+    },
+
+    screenToWorld(s: Point): Point {
+      const u = s.x / zoom + x;
+      const v = s.y / zoom + y;
+      return isTurned(doc) ? { x: -v, y: u } : { x: u, y: v };
+    },
+
+    worldToScreen(w: Point): Point {
+      const v = toView(w);
+      return { x: (v.x - x) * zoom, y: (v.y - y) * zoom };
+    },
+
+    visibleWorld(): Rect {
+      return worldRect({ x, y, w: width / zoom, h: height / zoom });
+    },
+
+    panBy(dx: number, dy: number): void {
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+      const r = ranges(zoom);
+      store(
+        x + rubber(x, -dx / zoom, r.x0, r.x1, zoom, RUBBER_PX),
+        y + rubber(y, -dy / zoom, r.y0, r.y1, zoom, RUBBER_PX),
+        zoom,
+      );
+    },
+
+    zoomAt(screen: Point, factor: number): void {
+      if (!(factor > 0) || !Number.isFinite(factor) || !Number.isFinite(screen.x) || !Number.isFinite(screen.y)) return;
+      const lf = rubber(Math.log(zoom), Math.log(factor), Math.log(minZoom()), Math.log(limits.max), 1, RUBBER_ZOOM);
+      const nz = zoom * Math.exp(lf);
+      store(x + screen.x / zoom - screen.x / nz, y + screen.y / zoom - screen.y / nz, nz);
+    },
+
+    settle(): void {
+      stopSettle();
+      const nz = clamp(zoom, minZoom(), limits.max);
+      // Zooming back keeps the middle of the screen where it is.
+      const cx = x + width / (2 * zoom) - width / (2 * nz);
+      const cy = y + height / (2 * zoom) - height / (2 * nz);
+      const r = ranges(nz);
+      const tx = clamp(cx, r.x0, r.x1);
+      const ty = clamp(cy, r.y0, r.y1);
+      if (tx === x && ty === y && nz === zoom) return;
+      let last = performance.now();
+      const step = (now: number): void => {
+        const k = 1 - Math.exp(-Math.min(now - last, 50) / SETTLE_MS);
+        last = now;
+        const done = Math.hypot(tx - x, ty - y) * zoom < 0.2 && Math.abs(nz / zoom - 1) < 5e-4;
+        store(done ? tx : x + (tx - x) * k, done ? ty : y + (ty - y) * k, done ? nz : zoom * (nz / zoom) ** k);
+        settleRaf = done ? 0 : window.requestAnimationFrame(step);
+      };
+      settleRaf = window.requestAnimationFrame(step);
+    },
+
+    stopSettle,
+
+    outOfBounds(): boolean {
+      const r = ranges(zoom);
+      return x < r.x0 || x > r.x1 || y < r.y0 || y > r.y1 || zoom < minZoom() || zoom > limits.max;
+    },
+
+    get(): ViewState {
+      return { x, y, zoom };
+    },
+
+    /** Also re-clamps when called with {} (e.g. after the content shrank). */
+    set(s: Partial<ViewState>): void {
+      const nz = s.zoom !== undefined && Number.isFinite(s.zoom) && s.zoom > 0 ? s.zoom : zoom;
+      update(finiteOr(s.x, x), finiteOr(s.y, y), nz);
+    },
+
+    fitWidth(): void {
+      if (doc.layout === 'canvas') {
+        update(-24, -72, 1);
+        return;
+      }
+      const nz = fitZoom();
+      const c = viewRect(contentBounds(doc));
+      update(c.x + c.w / 2 - width / (2 * nz), c.y - 72 / nz, nz);
+    },
+
+    get turned() {
+      return isTurned(doc);
+    },
+    setTurned(on: boolean): void {
+      setTurned(doc, on);
+      changes.emit();
+    },
+    viewRect,
+    worldRect,
+    fitZoom,
+
+    applyTo(ctx: CanvasRenderingContext2D): void {
+      const s = zoom * dpr;
+      if (isTurned(doc)) ctx.setTransform(0, -s, s, 0, -x * s, -y * s);
+      else ctx.setTransform(s, 0, 0, s, -x * s, -y * s);
+    },
+
+    onChange(fn: () => void): Unsub {
+      return changes.on(fn);
+    },
+  };
+}
