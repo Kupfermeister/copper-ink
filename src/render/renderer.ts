@@ -176,6 +176,17 @@ export function createRenderer(
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 1;
     c.clearRect(0, 0, bw, bh);
+    // Plain white pages first: a part the tiles have not drawn yet shows white, never a black hole.
+    c.fillStyle = '#fff';
+    if (doc.layout === 'canvas') c.fillRect(0, 0, bw, bh);
+    else {
+      vp.applyTo(c);
+      for (let i = 0; i < doc.data.pages.length; i++) {
+        const r = pageRect(doc, i);
+        if (r) c.fillRect(r.x, r.y, r.w, r.h);
+      }
+      c.setTransform(1, 0, 0, 1, 0, 0);
+    }
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
     for (const op of tiles.drawList(now)) {

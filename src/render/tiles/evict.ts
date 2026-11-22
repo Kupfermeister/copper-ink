@@ -21,9 +21,9 @@ export function removeTile<C>(cache: TileCache<C>, e: Tile<C>): void {
 /** A tile may go when it is not shown, or when the target level fully covers it and no fading tile overlaps it. */
 export function evictable<C>(cache: TileCache<C>, e: Tile<C>, now: number, fading: Tile<C>[]): boolean {
   if (!e.c || !cache.hasView || !cache.visible(e) || !cache.drawable(e.l)) return true;
-  if (e.l === cache.tgt || e.l === cache.anchor()) return false;
-  // Levels that are no longer a backup layer are never drawn, so they can go.
-  if (!cache.backups().has(e.l)) return true;
+  // Only the target level is ever drawn.
+  if (e.l !== cache.tgt) return true;
+  return false;
   for (const r of fading)
     if (r === e || (r.x < e.x + e.s && r.x + r.s > e.x && r.y < e.y + e.s && r.y + r.s > e.y)) return false;
   return cache.levelCovers(cache.tgt, cache.clipToView(e), now, true, false);

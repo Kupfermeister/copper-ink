@@ -66,6 +66,8 @@ export interface TileCacheOptions {
   minLevel: number;
   maxLevel: number;
   fineWindow: number;
+  /** Render a coarse snapshot synchronously when nothing covers the view (off: the plain page shows instead). */
+  lowRes?: boolean;
 }
 
 export interface TileStats {
@@ -191,24 +193,6 @@ export class TileCache<C> {
   drawable(level: number): boolean {
     return level <= this.tgt + this.o.fineWindow || level === this.pinL;
   }
-  /**
-   * Levels shown behind the target: the coarse anchor (one tile spans the view) and the one ready level closest to the
-   * target (finer wins: it is sharper), so never more than three layers are drawn.
-   */
-  backups(): Set<number> {
-    const out = this.backupTmp;
-    out.clear();
-    out.add(this.anchor());
-    if (this.pinL >= 0) out.add(this.pinL);
-    let best = Number.NaN;
-    for (const l of this.readyLevels(this.tgt)) {
-      if (l === this.pinL) continue;
-      if (Number.isNaN(best) || Math.abs(l - this.tgt) < Math.abs(best - this.tgt) || (Math.abs(l - this.tgt) === Math.abs(best - this.tgt) && l > best)) best = l;
-    }
-    if (!Number.isNaN(best)) out.add(best);
-    return out;
-  }
-  backupTmp = new Set<number>();
   alpha(e: Tile<C>, now: number): number {
     return fadeAlpha(this, e, now);
   }

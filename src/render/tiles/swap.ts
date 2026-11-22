@@ -89,11 +89,9 @@ export function buildDrawList<C>(cache: TileCache<C>, now: number): TileDrawOp<C
   const rank = (a: number): number => (a < o ? a : a > o ? 1e3 + a : 1e4);
   const s = cache.listTmp;
   s.length = 0;
-  const backs = r ? null : cache.backups();
+  // Only the target level is drawn; what it does not cover yet shows the plain page beneath (no low-res layers).
   for (const a of cache.all) {
-    if (!a.c || !cache.drawable(a.l) || !cache.visible(a)) continue;
-    if (a.l !== o && backs && !backs.has(a.l)) continue;
-    if (a.l !== o && (r || cache.levelCovers(o, cache.clipToView(a), now, true, false))) continue;
+    if (!a.c || a.l !== o || !cache.visible(a)) continue;
     s.push(a);
   }
   s.sort((a, l) => rank(a.l) - rank(l.l));

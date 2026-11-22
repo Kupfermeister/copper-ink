@@ -118,7 +118,7 @@ export function rebuild<C>(cache: TileCache<C>): void {
   const t = e.x + e.w / 2;
   const o = e.y + e.h / 2;
   for (const r of cache.all)
-    if (r.c && r.stale && !r.next && cache.visible(r) && cache.drawable(r.l)) {
+    if (r.c && r.stale && !r.next && cache.visible(r) && r.l === cache.tgt) {
       if (r.l !== cache.tgt && cache.levelCovers(cache.tgt, cache.clipToView(r), Number.POSITIVE_INFINITY, true, false))
         continue;
       const i = takeJob(cache);
@@ -131,13 +131,7 @@ export function rebuild<C>(cache: TileCache<C>): void {
     }
   cache.cellsOf(cache.tgt, e, 2, t, o, true);
   if (e.prefetch && !e.interacting) {
-    const r = Math.max(e.w, e.h);
-    const i = cache.anchor();
     cache.cellsOf(cache.tgt, { x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w * 2, h: e.h * 2 }, 3, t, o, true);
-    const s = { x: e.x - 3 * r, y: e.y - 3 * r, w: e.w + 6 * r, h: e.h + 6 * r };
-    cache.cellsOf(i, s, 3.1, t, o, true);
-    const l = Math.max(cache.o.minLevel, cache.tgt - cache.o.levelsPerOctave);
-    if (l !== cache.tgt) cache.cellsOf(l, e, 3.3, t, o, true);
   }
   cache.jobs.sort((r, i) => r.prio - i.prio || r.d - i.d);
 }
@@ -145,6 +139,8 @@ export function rebuild<C>(cache: TileCache<C>): void {
 /** When nothing covers the view, synchronously renders the anchor level over it; returns tiles made. */
 export function forceAnchor<C>(cache: TileCache<C>): number {
   cache.checkAnchor = false;
+  // Low-res snapshots are off: unrendered areas show the plain page instead.
+  if (cache.o.lowRes !== true) return 0;
   const e = cache.view;
   if (e.w <= 0 || e.h <= 0) return 0;
   const t = cache.host.now();

@@ -197,6 +197,15 @@
       "semver": "0.6.3",
       "date": "2026-11-22",
       "summary": "Smoother pan/zoom (fixed tile level while pinching, no fade, max 2 backup layers), zoom can't fly off, wide pages turn left or right, column + spots hidden until tapped"
+    },
+    {
+      "index": 24,
+      "name": "IndigoPersimmon24",
+      "color": "Indigo",
+      "fruit": "Persimmon",
+      "semver": "0.6.4",
+      "date": "2026-11-22",
+      "summary": "No low-res render snapshots: only sharp tiles are drawn, unrendered parts of pages show plain white"
     }
   ]
 }
