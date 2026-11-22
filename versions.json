@@ -170,6 +170,15 @@
       "semver": "0.6.0",
       "date": null,
       "summary": "Pencil Notes era (recovered from chat logs)"
+    },
+    {
+      "index": 21,
+      "name": "YellowApricot21",
+      "color": "Yellow",
+      "fruit": "Apricot",
+      "semver": "0.6.1",
+      "date": "2026-11-22",
+      "summary": "First Copper Ink release: Pencil Notes v0.6.0 rebuilt as clean TypeScript"
     }
   ]
 }
