@@ -8,7 +8,9 @@ export interface Node {
   children: Node[];
 }
 
-export const brand = (s: string): string => s.replace(/Copper Ink|Pencil Notes/g, '<BRAND>');
+/** Brand and release name differ by design (v0.6.0 was TealMango20; ours is the current VERSION_TAG). */
+export const brand = (s: string): string =>
+  s.replace(/Copper Ink|Pencil Notes/g, '<BRAND>').replace(/\b[A-Z][a-z]+[A-Z][a-z]+\d+\b/g, '<VERSION>');
 
 export function tree(el: Element, skip: (e: Element) => boolean = () => false): Node {
   const own = Array.from(el.childNodes)

@@ -69,8 +69,9 @@ try {
     `<!-- version -->![version](https://img.shields.io/badge/version-${rel.name}-${COLORS[rel.color]!.slice(1)}) \`${rel.semver}\`<!-- /version -->`);
   fs.writeFileSync('README.md', readme);
   console.log(`${rel.name} (${rel.semver})`);
-  step(3, 'rebuild with the new version');
+  step(3, 'rebuild + retest with the new version');
   run('npm', ['run', 'build']);
+  run('npm', ['test']);
   step(4, 'deploy to Obbi');
   deploy();
 } catch (e) {

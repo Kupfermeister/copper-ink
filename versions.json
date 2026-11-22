@@ -179,6 +179,15 @@
       "semver": "0.6.1",
       "date": "2026-11-22",
       "summary": "First Copper Ink release: Pencil Notes v0.6.0 rebuilt as clean TypeScript"
+    },
+    {
+      "index": 22,
+      "name": "RedRambutan22",
+      "color": "Red",
+      "fruit": "Rambutan",
+      "semver": "0.6.2",
+      "date": "2026-11-22",
+      "summary": "Smoke test ignores the release name; ship retests after the version bump"
     }
   ]
 }
