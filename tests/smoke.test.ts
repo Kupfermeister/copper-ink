@@ -129,8 +129,8 @@ function withoutV17(x: unknown): unknown {
   if (typeof x !== 'object' || x === null) return x;
   const o: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(x)) {
-    if (['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'oneTap'].includes(k)) continue;
-    o[k] = k === 'settingsVersion' && v === 17 ? 16 : withoutV17(v);
+    if (['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'oneTap', 'windowed'].includes(k)) continue;
+    o[k] = k === 'settingsVersion' && v === 18 ? 16 : withoutV17(v);
   }
   return o;
 }
@@ -196,7 +196,12 @@ describe('settings tab parity', () => {
     expect(n.header[0]).toContain('Copper Ink');
     expect(n.header[0]).toContain(VERSION_TAG);
     // v17: the palm size slider (now automatic, tuned in the debug panel) gave way to three palm switches.
-    const NEW_ROWS = ['Block touches anywhere after writing', 'Undo palm drags', 'Scroll with two fingers only'];
+    const NEW_ROWS = [
+      'Write inside the tab (experimental)',
+      'Block touches anywhere after writing',
+      'Undo palm drags',
+      'Scroll with two fingers only',
+    ];
     const name = (row: unknown): string => (row as { name: string }).name;
     expect(n.rows.filter((row) => NEW_ROWS.includes(name(row))).map(name)).toEqual(NEW_ROWS);
     const DEBUG_DESC = 'Shows the debug panel in the editor. Same switch as Options → Debug panel; closing the panel turns it off.';
@@ -208,5 +213,28 @@ describe('settings tab parity', () => {
     expect(headings(n).length).toBeGreaterThanOrEqual(3);
     shutdown(ref);
     shutdown(neu);
+  });
+});
+
+// WINDOWED (experimental, v18): delete this block together with the feature.
+describe('windowed editor', () => {
+  it('opens inside the tab, and goes back to full screen when switched off', async () => {
+    const b = await boot(NewPlugin);
+    const plugin = b.plugin as unknown as { updateSettings(p: Record<string, unknown>): void };
+    plugin.updateSettings({ windowed: true });
+    const file = await b.app.vault.create(NOTE_PATH, encodeDoc(newDocData('pages', 'lined')));
+    const leaf: WorkspaceLeaf = b.app.workspace.getLeaf();
+    await leaf.openFile(file);
+    await settle();
+    const view = leaf.view as unknown as obsidian.ItemView;
+    expect(view.contentEl.querySelector('.pn-editor.pn-windowed')).not.toBeNull();
+    expect(document.body.classList.contains('pn-editing')).toBe(false);
+    plugin.updateSettings({ windowed: false });
+    await settle(20);
+    expect(view.contentEl.querySelector('.pn-editor')).toBeNull();
+    expect(document.body.querySelector(':scope > .pn-editor:not(.pn-windowed)')).not.toBeNull();
+    await leaf.detach();
+    await settle(50);
+    shutdown(b);
   });
 });

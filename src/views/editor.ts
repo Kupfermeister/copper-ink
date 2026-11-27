@@ -44,6 +44,8 @@ export interface EditorHost extends PageModeHost {
   files?: BrowserFiles & { folder: string };
   /** Follows an Obsidian link ([[Note]]). */
   openLink?(target: string): void;
+  /** WINDOWED (experimental, v18): the editor is inside its tab (not full screen); keys then only count while it has focus. */
+  windowed?: boolean;
   /** Calls fn with every settings patch applied anywhere (settings tab, commands, other editors). */
   onSettingsChange?(fn: (patch: Partial<Settings>) => void): () => void;
 }
@@ -66,7 +68,7 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
   const settings = host.getSettings.bind(host);
   const updateSettings = host.updateSettings.bind(host);
   const root = document.createElement('div');
-  root.className = 'pn-editor';
+  root.className = host.windowed ? 'pn-editor pn-windowed' : 'pn-editor';
   root.tabIndex = -1;
   const focusRoot = (): void => {
     if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
@@ -79,7 +81,7 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
   scrim.className = 'pn-scrim';
   root.appendChild(scrim);
   container.appendChild(root);
-  document.body.classList.add('pn-editing');
+  if (!host.windowed) document.body.classList.add('pn-editing');
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   setTurned(doc, settings().orientation !== 'portrait', settings().orientation === 'right');
 
@@ -284,7 +286,12 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
   const onVisibility = (): void => {
     if (document.visibilityState === 'hidden') saveInBackground();
   };
-  const onKey = createKeyHandler({ registry, lasso, toolbar, pageMode, undo: () => undo(), redo: () => redo(), back });
+  const keys = createKeyHandler({ registry, lasso, toolbar, pageMode, undo: () => undo(), redo: () => redo(), back });
+  // WINDOWED (experimental, v18): beside other tabs, keys typed elsewhere are not for the ink.
+  const onKey = (e: KeyboardEvent): void => {
+    if (host.windowed && !root.contains(document.activeElement)) return;
+    keys(e);
+  };
   const onPaste = createPasteHandler(root, (file) => {
     objects.addImage(root, currentPageId(), file).catch((e) => debug.error('Pasting the image failed', e));
   });

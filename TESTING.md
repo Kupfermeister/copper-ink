@@ -97,3 +97,4 @@ Build under test: TealMango20 (0.6.0)
 - [ ] Double / two-finger taps right after writing still work
 - [ ] Resting a palm, then writing: the page does not stay moved (Undo palm drags); "Scroll with two fingers only" stops one-finger scrolling after the Pencil is used
 - [ ] Notes tree (top right button): folders with .ink notes, current note highlighted, tap switches, + opens a new tab
+- [ ] Options > Write inside the tab (experimental): the editor reopens inside its Obsidian tab (sidebars and tabs stay usable) at the same spot; off -> full screen again. Typing in another note while it is open does not trigger ink shortcuts

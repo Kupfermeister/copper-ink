@@ -28,6 +28,8 @@ export interface NotesSettings {
   orientation: Orientation;
   /** Zooming out below this share of the fit-to-width zoom enters page mode. */
   pageModeAt: number;
+  /** WINDOWED (experimental, v18): the editor sits inside its Obsidian tab instead of covering the whole window. */
+  windowed: boolean;
 }
 
 /* ---------- Input section ---------- */

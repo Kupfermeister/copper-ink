@@ -112,3 +112,20 @@
   flex: 1;
   gap: 10px;
 }
+/* WINDOWED (experimental, v18): the editor fills its tab's content instead of the window; no safe-area insets. */
+.pn-view.pn-has-windowed {
+  position: relative;
+  overflow: hidden;
+}
+.pn-view.pn-has-windowed > :not(.pn-editor) {
+  display: none;
+}
+.pn-editor.pn-windowed,
+.pn-editor.pn-windowed[data-orient] {
+  position: absolute;
+  z-index: 1;
+  --pn-st: 0px;
+  --pn-sr: 0px;
+  --pn-sb: 0px;
+  --pn-sl: 0px;
+}

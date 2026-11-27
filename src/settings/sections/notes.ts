@@ -21,6 +21,8 @@ export interface NotesSettings {
   orientation: Orientation;
   /** Zooming out below this share of the fit-to-width zoom enters page mode. */
   pageModeAt: number;
+  /** WINDOWED (experimental, v18): the editor sits inside its Obsidian tab instead of covering the whole window. */
+  windowed: boolean;
 }
 
 export const NOTES_DEFAULTS: NotesSettings = {
@@ -31,6 +33,7 @@ export const NOTES_DEFAULTS: NotesSettings = {
   newFileFolder: '',
   orientation: 'portrait',
   pageModeAt: 0.35,
+  windowed: false,
 };
 
 // Declarative settings-tab rows; `desc` is only set when the bundle calls setDesc.
@@ -63,6 +66,13 @@ export const notesSection: SettingsSection<keyof NotesSettings> = {
       key: 'autoOpenEditor',
       name: 'Open in writing mode',
       options: { mobile: 'On iPad/iPhone', always: 'Always', never: 'Never (tap Edit)' },
+    },
+    // WINDOWED (experimental, v18)
+    {
+      kind: 'toggle',
+      key: 'windowed',
+      name: 'Write inside the tab (experimental)',
+      desc: 'The editor stays in its Obsidian tab, with the sidebars and other tabs around it. Off: full screen.',
     },
   ],
 };

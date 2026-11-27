@@ -143,6 +143,10 @@ export function mergeSettings(loaded: unknown): Settings {
     // v17: one-finger tap action and the palm switches; their defaults come from the merge.
     s.settingsVersion = 17;
   }
+  if (from < 18) {
+    // v18 (WINDOWED (experimental, v18)): the windowed switch; its default comes from the merge.
+    s.settingsVersion = 18;
+  }
   return s;
 }
 

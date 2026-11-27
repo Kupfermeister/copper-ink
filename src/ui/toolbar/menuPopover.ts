@@ -94,6 +94,11 @@ export function buildOptionsMenu(ctx: ToolbarCtx, p: HTMLElement): void {
       (o) => deps.setOrientation(o),
     ),
     el('div', 'pn-menu-hint', 'Wide shows every page turned 90° to the left or right, to write on it in landscape. Nothing else turns.'),
+    // WINDOWED (experimental, v18)
+    toggle('Write inside the tab (experimental)', s.windowed, (v) => {
+      closePopover();
+      set({ windowed: v });
+    }),
     section('Fingers'),
     toggle('One finger erases', s.fingerEraser, (v) => set({ fingerEraser: v })),
     section('Palm rejection'),

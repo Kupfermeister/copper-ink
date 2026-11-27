@@ -54,7 +54,19 @@ export class InkView extends TextFileView implements PreviewHost, SaveHost {
       this.app.workspace.on('active-leaf-change', (leaf) => {
         if (leaf === this.leaf) {
           if (!this.editor && this.doc && this.shouldAutoOpen()) this.openEditor();
-        } else if (this.editor) this.closeEditor(true);
+        } else if (this.editor && !this.plugin.settings.windowed) this.closeEditor(true);
+      }),
+    );
+    // WINDOWED (experimental, v18): switching it reopens an open editor in the other place, at the same view.
+    this.register(
+      this.plugin.onSettingsChange((patch) => {
+        if (!('windowed' in patch) || !this.editor) return;
+        // After the click that switched it (it may come from inside this editor).
+        window.setTimeout(() => {
+          if (!this.editor) return;
+          this.closeEditor(false);
+          this.openEditor();
+        }, 0);
       }),
     );
   }
@@ -298,7 +310,11 @@ export class InkView extends TextFileView implements PreviewHost, SaveHost {
       },
     };
     freePreview(this);
-    this.editor = createEditor(document.body, this.doc, host);
+    // WINDOWED (experimental, v18): inside the tab's content instead of over the whole window.
+    const windowed = plugin.settings.windowed;
+    host.windowed = windowed;
+    this.contentEl.toggleClass('pn-has-windowed', windowed);
+    this.editor = createEditor(windowed ? this.contentEl : document.body, this.doc, host);
     const remembered = this.file ? plugin.settings.views[this.file.path] : undefined;
     if (remembered) this.editor.setViewState({ x: remembered.x, y: remembered.y, zoom: remembered.zoom });
     return this.editor;
@@ -316,6 +332,7 @@ export class InkView extends TextFileView implements PreviewHost, SaveHost {
     this.rememberView();
     this.editor.destroy();
     this.editor = null;
+    this.contentEl.removeClass('pn-has-windowed');
     if (showPreview) renderPreview(this);
   }
 
