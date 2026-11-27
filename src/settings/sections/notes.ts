@@ -33,7 +33,7 @@ export const NOTES_DEFAULTS: NotesSettings = {
   newFileFolder: '',
   orientation: 'portrait',
   pageModeAt: 0.35,
-  windowed: false,
+  windowed: true,
 };
 
 // Declarative settings-tab rows; `desc` is only set when the bundle calls setDesc.
@@ -71,8 +71,8 @@ export const notesSection: SettingsSection<keyof NotesSettings> = {
     {
       kind: 'toggle',
       key: 'windowed',
-      name: 'Write inside the tab (experimental)',
-      desc: 'The editor stays in its Obsidian tab, with the sidebars and other tabs around it. Off: full screen.',
+      name: 'Write inside the tab',
+      desc: 'On (default): the editor is a normal Obsidian tab, with the sidebars and other tabs around it. Off: full screen.',
     },
   ],
 };

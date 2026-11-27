@@ -15,7 +15,7 @@ function asV16(x: unknown): string {
   const s = structuredClone(x) as Record<string, unknown> & { gestures: Record<string, unknown> };
   for (const k of V17_KEYS) delete s[k];
   delete s.gestures.oneTap;
-  if (s.settingsVersion === 18) s.settingsVersion = 16;
+  if (s.settingsVersion === 19) s.settingsVersion = 16;
   return JSON.stringify(s);
 }
 
@@ -24,13 +24,14 @@ describe('settings parity with v0.6.0', () => {
     expect(asV16(DEFAULT_SETTINGS)).toBe(JSON.stringify(ref.DEFAULT_SETTINGS));
     expect(Object.keys(DEFAULT_SETTINGS).slice(-V17_KEYS.length)).toEqual([...V17_KEYS]);
     expect(Object.keys(DEFAULT_SETTINGS.gestures).at(-1)).toBe('oneTap');
-    expect(DEFAULT_SETTINGS.settingsVersion).toBe(18);
+    expect(DEFAULT_SETTINGS.settingsVersion).toBe(19);
   });
 
   it('v17 migration keeps saved palm values and fills in the new defaults', () => {
     const s = mergeSettings({ ...(fixture('settings-v0.6.json') as object), palmRejectionMs: 650 });
-    expect(s.settingsVersion).toBe(18);
-    expect(s.windowed).toBe(false);
+    expect(s.settingsVersion).toBe(19);
+    expect(s.windowed).toBe(true);
+    expect(mergeSettings({ ...s, windowed: false }).windowed).toBe(false);
     expect(s.palmRejectionMs).toBe(650);
     expect(s.gestures.oneTap).toBe('none');
     expect([s.palmAnywhere, s.palmUndoDrag, s.palmTwoFingerScroll]).toEqual([true, true, false]);

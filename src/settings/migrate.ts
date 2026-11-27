@@ -147,6 +147,11 @@ export function mergeSettings(loaded: unknown): Settings {
     // v18 (WINDOWED (experimental, v18)): the windowed switch; its default comes from the merge.
     s.settingsVersion = 18;
   }
+  if (from < 19) {
+    // v19 (WINDOWED): writing inside the tab becomes the default, also for notes set up before.
+    s.windowed = true;
+    s.settingsVersion = 19;
+  }
   return s;
 }
 

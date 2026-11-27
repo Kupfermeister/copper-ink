@@ -88,6 +88,8 @@ describe('onload registrations', () => {
 /** Opens the note in a new leaf and snapshots the preview (view content) and the editor (body). */
 async function openNote(Ctor: PluginCtor, text: string) {
   const b = await boot(Ctor);
+  // The full-screen editor is the one v0.6.0 had (WINDOWED is tested on its own below).
+  if (Ctor === NewPlugin) (b.plugin as unknown as { updateSettings(p: object): void }).updateSettings({ windowed: false });
   const file = await b.app.vault.create(NOTE_PATH, text);
   expect(file).toBeInstanceOf(TFile);
   const leaf: WorkspaceLeaf = b.app.workspace.getLeaf();
@@ -130,7 +132,7 @@ function withoutV17(x: unknown): unknown {
   const o: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(x)) {
     if (['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'oneTap', 'windowed'].includes(k)) continue;
-    o[k] = k === 'settingsVersion' && v === 18 ? 16 : withoutV17(v);
+    o[k] = k === 'settingsVersion' && v === 19 ? 16 : withoutV17(v);
   }
   return o;
 }
@@ -197,7 +199,7 @@ describe('settings tab parity', () => {
     expect(n.header[0]).toContain(VERSION_TAG);
     // v17: the palm size slider (now automatic, tuned in the debug panel) gave way to three palm switches.
     const NEW_ROWS = [
-      'Write inside the tab (experimental)',
+      'Write inside the tab',
       'Block touches anywhere after writing',
       'Undo palm drags',
       'Scroll with two fingers only',

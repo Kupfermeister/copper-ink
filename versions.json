@@ -224,6 +224,15 @@
       "semver": "0.6.6",
       "date": "2026-11-27",
       "summary": "Experimental: write inside the Obsidian tab instead of full screen (Options / settings switch, off by default)"
+    },
+    {
+      "index": 27,
+      "name": "BluePomelo27",
+      "color": "Blue",
+      "fruit": "Pomelo",
+      "semver": "0.6.7",
+      "date": "2026-11-27",
+      "summary": "Smooth pan/zoom: blurry backup of every page (no white), sharp tiles fade in over 1 s and only redraw when the zoom is clearly off, nothing new drawn mid-gesture; editor is a normal Obsidian tab by default"
     }
   ]
 }

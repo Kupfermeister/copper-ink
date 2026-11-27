@@ -1,5 +1,5 @@
 import type { Rect } from '../../core/types.ts';
-import { KEEP_LEVEL_RATIO, MAX_COVER_CELLS, tileKey } from './keys.ts';
+import { MAX_COVER_CELLS, tileKey } from './keys.ts';
 
 /** What the grid needs from its owner: canvas allocation, drawing a view rect into a tile, content probing, a clock. */
 export interface TileHost<C> {
@@ -27,6 +27,8 @@ export interface Tile<C> {
   /** View-space side length. */
   s: number;
   c: C;
+  /** When the fade-in started; -Infinity = no fade (shown at once). */
+  born: number;
   /** The content changed: still drawn (nothing ever blinks away) until its redraw replaces it. */
   stale: boolean;
   used: number;
@@ -46,12 +48,15 @@ export interface TileDrawOp<C> {
   dy: number;
   dw: number;
   dh: number;
+  alpha: number;
 }
 
 export interface TileGridOptions {
   tilePx: number;
   levelsPerOctave: number;
   maxBytes: number;
+  /** Fade-in of a sharper tile over what was there (ms). Content redraws never fade. */
+  fadeMs: number;
 }
 
 export interface TileStats {
@@ -59,17 +64,25 @@ export interface TileStats {
   bytes: number;
   stale: number;
   queued: number;
+  fading: number;
+  avgMs: number;
 }
 
-/** Job priorities: missing on screen, stale on screen, prefetch around the screen. */
-const MISSING = 0;
-const STALE = 1;
+/** Job priorities: stale on screen (content changed), missing on screen, prefetch around the screen. */
+const STALE = 0;
+const MISSING = 1;
 const PREFETCH = 2;
+/** A level is kept while the view's scale stays within this ratio range of it (no redraw for small zooms). */
+export const KEEP_MIN = 0.6;
+export const KEEP_MAX = 1.3;
+/** While the fingers move, the level only changes once it is off by more than this ratio. */
+export const KEEP_INTERACTING = 2.5;
 
 /**
- * Sharp raster tiles over view space; level l has scale 2^(l / levelsPerOctave). The rule that keeps the screen
- * steady: a tile is only ever replaced by a finished one. Stale tiles stay up until redrawn, and tiles of other levels
- * (from before a zoom) are drawn beneath the target level until it covers them.
+ * Sharp raster tiles over view space; level l has scale 2^(l / levelsPerOctave). Tiles are only ever replaced by
+ * finished ones: a new tile fades in over what is beneath (older levels, the page backup), which stays until the
+ * fade is over; a content redraw
+ * swaps at once. Tiles of other levels stay beneath the target level until it covers them.
  */
 export class TileGrid<C> {
   readonly o: TileGridOptions;
@@ -79,6 +92,8 @@ export class TileGrid<C> {
   hasView = false;
   /** Tiles drawn by the last work() call. */
   lastMade = 0;
+  /** Running mean of one tile's draw time (ms), to keep within frame budgets. */
+  avgMs = 4;
   private jobs: Job[] = [];
   private jobAt = 0;
   private dirty = true;
@@ -86,12 +101,13 @@ export class TileGrid<C> {
   private content = new Map<number, boolean>();
   private ops: TileDrawOp<C>[] = [];
   private probe: Rect = { x: 0, y: 0, w: 0, h: 0 };
+  private evictList: Tile<C>[] | null = null;
 
   constructor(
     readonly host: TileHost<C>,
     o: Partial<TileGridOptions> = {},
   ) {
-    this.o = { tilePx: 256, levelsPerOctave: 4, maxBytes: 96 * 1048576, ...o };
+    this.o = { tilePx: 256, levelsPerOctave: 2, maxBytes: 80 * 1048576, fadeMs: 1000, ...o };
   }
 
   scaleOf(l: number): number {
@@ -108,11 +124,13 @@ export class TileGrid<C> {
   setView(v: TileView): void {
     const p = this.view;
     const moved = !this.hasView || p.x !== v.x || p.y !== v.y || p.w !== v.w || p.h !== v.h || p.scale !== v.scale;
-    let l = this.ideal(v.scale);
-    if (this.hasView) {
-      // A slightly too sharp level is kept; while the fingers move, tiles are only scaled until an octave off.
-      if (l < this.tgt && v.scale / this.scaleOf(this.tgt) >= KEEP_LEVEL_RATIO) l = this.tgt;
-      if (v.interacting && Math.abs(l - this.tgt) < this.o.levelsPerOctave) l = this.tgt;
+    let l = this.tgt;
+    if (!this.hasView) l = this.ideal(v.scale);
+    else {
+      const ratio = v.scale / this.scaleOf(this.tgt);
+      const lo = v.interacting ? 1 / KEEP_INTERACTING : KEEP_MIN;
+      const hi = v.interacting ? KEEP_INTERACTING : KEEP_MAX;
+      if (ratio < lo || ratio > hi) l = this.ideal(v.scale);
     }
     if (moved || l !== this.tgt || p.prefetch !== v.prefetch || p.interacting !== v.interacting) this.dirty = true;
     this.view = { ...v };
@@ -142,8 +160,13 @@ export class TileGrid<C> {
     return has;
   }
 
-  /** Every cell of `r` at level `l` that has content holds a tile (fresh ones only with `fresh`). */
-  covers(l: number, r: Rect, fresh: boolean): boolean {
+  private alpha(t: Tile<C>, now: number): number {
+    const a = (now - t.born) / this.o.fadeMs;
+    return a >= 1 ? 1 : a <= 0 ? 0 : a;
+  }
+
+  /** Every cell of `r` at level `l` that has content holds a tile (fresh and fully faded in, with `fresh`). */
+  covers(l: number, r: Rect, fresh: boolean, now = this.host.now()): boolean {
     const s = this.size(l);
     const x0 = Math.floor(r.x / s);
     const y0 = Math.floor(r.y / s);
@@ -153,12 +176,14 @@ export class TileGrid<C> {
     for (let ty = y0; ty <= y1; ty++)
       for (let tx = x0; tx <= x1; tx++) {
         const t = this.tiles.get(tileKey(l, tx, ty));
-        if (t ? fresh && t.stale : this.hasContent(l, tx, ty)) return false;
+        if (t) {
+          if (fresh && (t.stale || this.alpha(t, now) < 1)) return false;
+        } else if (this.hasContent(l, tx, ty)) return false;
       }
     return true;
   }
 
-  /** True when the target level has fresh tiles over all of `r` (the patch layer may then let go of it). */
+  /** True when the target level shows fresh, opaque tiles over all of `r`. */
   covered(r: Rect): boolean {
     return this.hasView && this.covers(this.tgt, r, true);
   }
@@ -176,7 +201,7 @@ export class TileGrid<C> {
         const t = this.tiles.get(tileKey(l, tx, ty));
         if (t && !t.stale) continue;
         if (!t && !this.hasContent(l, tx, ty)) continue;
-        const p = t ? Math.max(prio, STALE) : prio;
+        const p = t ? STALE : prio;
         this.jobs.push({ l, tx, ty, prio: p, d: Math.hypot((tx + 0.5) * s - cx, (ty + 0.5) * s - cy) });
       }
   }
@@ -192,7 +217,6 @@ export class TileGrid<C> {
     this.queueCells(v, MISSING, cx, cy);
     if (v.prefetch && !v.interacting)
       this.queueCells({ x: v.x - v.w / 4, y: v.y - v.h / 2, w: v.w * 1.5, h: v.h * 2 }, PREFETCH, cx, cy);
-    // A cell queued twice (screen + ring) keeps its first, higher-priority entry.
     this.jobs.sort((a, b) => a.prio - b.prio || a.d - b.d);
   }
 
@@ -200,26 +224,26 @@ export class TileGrid<C> {
     return Math.max(16, Math.floor(this.o.maxBytes / (this.o.tilePx * this.o.tilePx * 4)));
   }
 
-  /** Frees tiles until one more fits: off-screen ones first (oldest first), then hidden-beneath fallbacks. */
-  private makeRoom(soft: boolean): boolean {
-    const max = this.maxTiles();
-    if (this.tiles.size < max) return true;
+  /** Tiles that may go, best first: off screen (oldest first), then fallbacks the target level hides. Built once per work(). */
+  private evictOrder(now: number): Tile<C>[] {
+    if (this.evictList) return this.evictList;
     const off: Tile<C>[] = [];
     const under: Tile<C>[] = [];
     for (const t of this.tiles.values()) {
-      if (t.used === this.frame) continue;
       if (!this.visible(t)) off.push(t);
-      else if (t.l !== this.tgt) under.push(t);
+      else if (t.l !== this.tgt && this.covers(this.tgt, this.clip(t), true, now)) under.push(t);
     }
     off.sort((a, b) => a.used - b.used);
-    // Fallbacks the target level already hides go before those still showing through.
-    const showing = new Map<Tile<C>, number>();
-    for (const t of under) showing.set(t, this.covers(this.tgt, this.clip(t), false) ? 0 : 1);
-    under.sort((a, b) => (showing.get(a) ?? 0) - (showing.get(b) ?? 0) || a.used - b.used);
-    const order = soft ? off : off.concat(under);
-    for (const t of order) {
-      if (this.tiles.size < max) break;
-      this.drop(t);
+    this.evictList = off.concat(under).reverse();
+    return this.evictList;
+  }
+
+  private makeRoom(now: number): boolean {
+    const max = this.maxTiles();
+    const list = this.evictOrder(now);
+    while (this.tiles.size >= max && list.length > 0) {
+      const t = list.pop() as Tile<C>;
+      if (this.tiles.get(t.key) === t) this.drop(t);
     }
     return this.tiles.size < max;
   }
@@ -236,54 +260,78 @@ export class TileGrid<C> {
     this.tiles.delete(t.key);
   }
 
-  /** Draws one tile into a fresh canvas and only then swaps it in. */
-  private render(j: Job): void {
+  /** Draws one tile into a fresh canvas and only then puts it up: fading in when it is new, at once for content changes. */
+  private render(j: Job, now: number): void {
     const k = tileKey(j.l, j.tx, j.ty);
     const old = this.tiles.get(k);
     const s = this.size(j.l);
     const c = this.host.create(this.o.tilePx);
+    const t0 = this.host.now();
     this.host.draw(c, { x: j.tx * s, y: j.ty * s, w: s, h: s }, this.scaleOf(j.l));
-    if (old) this.host.free(old.c);
-    this.tiles.set(k, { key: k, l: j.l, tx: j.tx, ty: j.ty, x: j.tx * s, y: j.ty * s, s, c, stale: false, used: this.frame });
+    this.avgMs = this.avgMs * 0.8 + (this.host.now() - t0) * 0.2;
+    let born = -Infinity;
+    if (old) {
+      // A content redraw replaces the picture at once (the change itself is already on the patch layer).
+      this.host.free(old.c);
+    } else if (this.visible({ x: j.tx * s, y: j.ty * s, s }) && this.o.fadeMs > 0) born = now;
+    this.tiles.set(k, { key: k, l: j.l, tx: j.tx, ty: j.ty, x: j.tx * s, y: j.ty * s, s, c, born, stale: false, used: this.frame });
   }
 
-  /** Renders queued tiles until `deadline` (at least one screen tile per call); returns true while jobs remain. */
+  /**
+   * Renders queued tiles until `deadline`. A tile is only started when it is expected to fit (while the view is
+   * still, at least one per call). Returns true while jobs remain.
+   */
   work(deadline: number): boolean {
     this.lastMade = 0;
     if (!this.hasView) return false;
     this.frame++;
+    this.evictList = null;
     if (this.dirty) this.rebuild();
+    const now = this.host.now();
     let made = 0;
     while (this.jobAt < this.jobs.length) {
       const j = this.jobs[this.jobAt];
       const prefetch = j.prio >= PREFETCH;
-      if (this.host.now() >= deadline && (made > 0 || prefetch)) break;
+      const t = this.host.now();
+      const forced = made === 0 && !this.view.interacting && !prefetch;
+      if (!forced && t + this.avgMs >= deadline) break;
       this.jobAt++;
-      const t = this.tiles.get(tileKey(j.l, j.tx, j.ty));
-      if (t && !t.stale) continue;
-      if (!t && !this.makeRoom(prefetch)) {
-        if (prefetch) {
-          this.jobAt = this.jobs.length;
-          break;
-        }
+      const old = this.tiles.get(tileKey(j.l, j.tx, j.ty));
+      if (old && !old.stale) continue;
+      if (!old && !this.makeRoom(now) && prefetch) {
+        this.jobAt = this.jobs.length;
+        break;
       }
-      this.render(j);
+      this.render(j, now);
       made++;
     }
-    // Fallback tiles the target level now fully covers are let go of.
+    // Fallback tiles the target level now fully shows over are let go of.
     if (made > 0)
       for (const t of [...this.tiles.values()])
-        if (t.l !== this.tgt && this.visible(t) && this.covers(this.tgt, this.clip(t), false)) this.drop(t);
+        if (t.l !== this.tgt && this.visible(t) && this.covers(this.tgt, this.clip(t), true, now)) this.drop(t);
     this.lastMade = made;
     return this.jobAt < this.jobs.length;
   }
 
-  needsFrames(): boolean {
+  /** Whether more frames are needed: queued work, or a tile on screen still fading in. */
+  needsFrames(now = this.host.now()): boolean {
+    if (this.dirty || this.jobAt < this.jobs.length) return true;
+    return this.fading(now) > 0;
+  }
+
+  private fading(now: number): number {
+    let n = 0;
+    for (const t of this.tiles.values()) if (t.born > -Infinity && this.visible(t) && this.alpha(t, now) < 1) n++;
+    return n;
+  }
+
+  /** Whether work() has anything it could do now (false while only fades run or the view moves). */
+  hasJobs(): boolean {
     return this.dirty || this.jobAt < this.jobs.length;
   }
 
-  /** The frame's blit list in device px: fallback levels (coarse first), then the target level on top. */
-  drawList(): TileDrawOp<C>[] {
+  /** The frame's blit list in device px: fallback levels (coarse first), then the target level on top, fading in. */
+  drawList(now = this.host.now()): TileDrawOp<C>[] {
     const ops = this.ops;
     ops.length = 0;
     if (!this.hasView) return ops;
@@ -295,15 +343,13 @@ export class TileGrid<C> {
     shown.sort((a, b) => rank(a.l) - rank(b.l));
     for (const t of shown) {
       t.used = this.frame;
+      const a = this.alpha(t, now);
+      if (a >= 1 && t.born > -Infinity) t.born = -Infinity;
       const dx = Math.round((t.x - v.x) * v.scale);
       const dy = Math.round((t.y - v.y) * v.scale);
-      ops.push({
-        c: t.c,
-        dx,
-        dy,
-        dw: Math.round((t.x + t.s - v.x) * v.scale) - dx,
-        dh: Math.round((t.y + t.s - v.y) * v.scale) - dy,
-      });
+      const dw = Math.round((t.x + t.s - v.x) * v.scale) - dx;
+      const dh = Math.round((t.y + t.s - v.y) * v.scale) - dy;
+      if (a > 0) ops.push({ c: t.c, dx, dy, dw, dh, alpha: a });
     }
     return ops;
   }
@@ -331,6 +377,8 @@ export class TileGrid<C> {
       bytes: this.tiles.size * this.o.tilePx * this.o.tilePx * 4,
       stale,
       queued: this.jobs.length - this.jobAt,
+      fading: this.fading(this.host.now()),
+      avgMs: Math.round(this.avgMs * 10) / 10,
     };
   }
 

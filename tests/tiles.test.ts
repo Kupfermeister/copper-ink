@@ -9,9 +9,9 @@ interface Fake {
   freed: boolean;
 }
 
-function grid(maxBytes = 64 * 1048576) {
+let clock = 0;
+function grid(maxBytes = 64 * 1048576, fadeMs = 0) {
   let n = 0;
-  let clock = 0;
   const g = new TileGrid<Fake>(
     {
       create: () => ({ id: ++n, freed: false }),
@@ -24,7 +24,7 @@ function grid(maxBytes = 64 * 1048576) {
       hasContent: (r: Rect) => r.x < 2000 && r.y < 4000 && r.x + r.w > 0 && r.y + r.h > 0,
       now: () => clock,
     },
-    { maxBytes },
+    { maxBytes, fadeMs },
   );
   return g;
 }
@@ -91,6 +91,49 @@ describe('tile grid', () => {
       g.work(-Infinity);
       for (const op of g.drawList()) expect(op.c.freed).toBe(false);
     }
+  });
+});
+
+describe('tile fades', () => {
+  it('a sharper level fades in over the old one, which stays until the fade is over', () => {
+    const g = grid(64 * 1048576, 1000);
+    g.setView(view(0, 0, 1));
+    drain(g);
+    clock += 2000;
+    g.drawList();
+    const oldLevel = g.tgt;
+    g.setView(view(0, 0, 3));
+    drain(g);
+    // Just drawn: new tiles are see-through, the old level is still there beneath them.
+    const ops = g.drawList();
+    expect(ops.some((o) => o.alpha < 1)).toBe(true);
+    expect([...g.tiles.values()].some((t) => t.l === oldLevel)).toBe(true);
+    expect(g.covered({ x: 0, y: 0, w: 300, h: 200 })).toBe(false);
+    expect(g.needsFrames()).toBe(true);
+    clock += 1000;
+    expect(g.drawList().every((o) => o.alpha === 1)).toBe(true);
+    expect(g.covered({ x: 0, y: 0, w: 300, h: 200 })).toBe(true);
+  });
+
+  it('a content redraw swaps at once (no fade)', () => {
+    const g = grid(64 * 1048576, 1000);
+    g.setView(view(0, 0, 1));
+    drain(g);
+    clock += 2000;
+    g.drawList();
+    g.invalidate({ x: 0, y: 0, w: 10, h: 10 });
+    drain(g);
+    expect(g.drawList().every((o) => o.alpha === 1)).toBe(true);
+  });
+
+  it('draws nothing new while the fingers move once a tile is known to be slow', () => {
+    const g = grid();
+    g.setView(view(0, 0, 1));
+    drain(g);
+    g.avgMs = 50;
+    g.setView(view(0, 2000, 1, { interacting: true }));
+    g.work(clock + 4);
+    expect(g.lastMade).toBe(0);
   });
 });
 

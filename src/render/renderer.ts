@@ -182,9 +182,9 @@ export function createRenderer(
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 1;
     c.clearRect(0, 0, bw, bh);
-    // Bottom up: plain white pages, the whole-page rasters, then the sharp tiles (older zoom levels beneath).
+    // Bottom up: plain white pages, the page backups, then the sharp tiles (older zoom levels beneath, new ones fading in).
     c.imageSmoothingEnabled = true;
-    c.imageSmoothingQuality = 'high';
+    c.imageSmoothingQuality = interacting ? 'low' : 'high';
     c.fillStyle = '#fff';
     if (doc.layout === 'canvas') c.fillRect(0, 0, bw, bh);
     else {
@@ -193,11 +193,23 @@ export function createRenderer(
         const r = pageRect(doc, i);
         if (r) c.fillRect(r.x, r.y, r.w, r.h);
       }
-      base.draw(c);
+      const view = vp.worldRect({ x: vp.x, y: vp.y, w: cssW / vp.zoom, h: cssH / vp.zoom });
+      // A page the sharp tiles already cover completely needs no backup beneath.
+      base.draw(c, view, (r) => {
+        const v = vp.viewRect(r);
+        const x = Math.max(v.x, vp.x);
+        const y = Math.max(v.y, vp.y);
+        const w = Math.min(v.x + v.w, vp.x + cssW / vp.zoom) - x;
+        const h = Math.min(v.y + v.h, vp.y + cssH / vp.zoom) - y;
+        return w > 0 && h > 0 && tiles.covered({ x, y, w, h });
+      });
       c.setTransform(1, 0, 0, 1, 0, 0);
     }
-    for (const op of tiles.drawList()) c.drawImage(op.c, op.dx, op.dy, op.dw, op.dh);
-    void now;
+    for (const op of tiles.drawList(now)) {
+      c.globalAlpha = op.alpha;
+      c.drawImage(op.c, op.dx, op.dy, op.dw, op.dh);
+    }
+    c.globalAlpha = 1;
   }
 
   /** One more frame once the view has been quiet for IDLE_MS, so the tiles can prefetch. */
@@ -245,11 +257,13 @@ export function createRenderer(
       // The patch layer is in the old view: redraw (in the new one) what the tiles do not cover yet.
       patchLayer.rebase(now);
     }
-    const budget = interacting ? 4 : lives.length > 0 ? 3 : 8;
+    // Frame budget for drawing new pictures: small while the view moves or ink is live, so gestures stay smooth.
+    const busy = interacting || lives.length > 0;
     const t0 = performance.now();
-    tiles.work(t0 + budget);
+    if (base.work(t0 + (busy ? 2 : 4), busy)) composeDirty = true;
+    tiles.work(performance.now() + (busy ? 3 : 6));
     if (tiles.lastMade > 0) composeDirty = true;
-    if (base.work(interacting || lives.length > 0)) composeDirty = true;
+    if (tiles.needsFrames(now)) composeDirty = true;
     if (debug.enabled) debug.sample('render.full', performance.now() - t0);
     if (composeDirty) composeTiles(now);
     if (queue.length > 0) {
@@ -268,10 +282,12 @@ export function createRenderer(
       debug.gauge('render.tileMB', Math.round(st.bytes / 1048576));
       debug.gauge('render.baseMB', Math.round(base.bytes() / 1048576));
       debug.gauge('render.queued', st.queued);
+      debug.gauge('render.fading', st.fading);
+      debug.gauge('render.tileAvgMs', st.avgMs);
     }
     if (overlayDirty || flashes.length > 0) drawOverlay(now);
     if (
-      tiles.needsFrames() ||
+      tiles.needsFrames(now) ||
       (base.pending() && !interacting && lives.length === 0) ||
       patched.length > 0 ||
       queue.length > 0 ||

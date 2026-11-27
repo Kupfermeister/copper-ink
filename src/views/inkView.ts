@@ -54,7 +54,15 @@ export class InkView extends TextFileView implements PreviewHost, SaveHost {
       this.app.workspace.on('active-leaf-change', (leaf) => {
         if (leaf === this.leaf) {
           if (!this.editor && this.doc && this.shouldAutoOpen()) this.openEditor();
-        } else if (this.editor && !this.plugin.settings.windowed) this.closeEditor(true);
+        } else if (this.editor) {
+          // WINDOWED: beside other panes the editor stays open, unless its tab got hidden or another ink note took
+          // over (two editors at once would hold twice the canvas memory iOS allows).
+          if (!this.plugin.settings.windowed || leaf?.view instanceof InkView) this.closeEditor(true);
+          // Obsidian hides a tab after the event: look once it settled.
+          else window.setTimeout(() => {
+            if (this.editor && !this.containerEl.isShown()) this.closeEditor(true);
+          }, 50);
+        }
       }),
     );
     // WINDOWED (experimental, v18): switching it reopens an open editor in the other place, at the same view.
