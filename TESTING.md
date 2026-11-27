@@ -98,3 +98,15 @@ Build under test: TealMango20 (0.6.0)
 - [ ] Resting a palm, then writing: the page does not stay moved (Undo palm drags); "Scroll with two fingers only" stops one-finger scrolling after the Pencil is used
 - [ ] Notes tree (top right button): folders with .ink notes, current note highlighted, tap switches, + opens a new tab
 - [ ] Options > Write inside the tab (experimental): the editor reopens inside its Obsidian tab (sidebars and tabs stay usable) at the same spot; off -> full screen again. Typing in another note while it is open does not trigger ink shortcuts
+
+## v21 batch
+- [ ] Scroll / pinch: no white pages (every page has a blurry backup), sharp tiles fade in over ~1 s, gestures stay smooth
+- [ ] Highlighters: 60% layer; overlay on dark pages adds (black invisible), on light pages multiplies (white invisible)
+- [ ] Lasso: finger draws loops with the Lasso tool; Options > One finger selects works with any tool; finger drags a selection; tap beside it lets go; selection survives page mode
+- [ ] Selection bar: Duplicate, Delete markers (only when markers are selected); dragging a selection onto another page drops it there
+- [ ] Glow pen (2nd tool): purple glow, magenta core; Core chip changes the core; strokes undo as one
+- [ ] No Feather tool; its chisel is a Ballpoint tip; tip buttons show their size and spread from smallest to largest
+- [ ] Eraser tip: Markers only; precise erasing a Fill pen shape leaves a round notch with an outline
+- [ ] Camera scan: sharper, white paper, dark ink
+- [ ] Page mode > new page > Clipboard: image or PDF copied (or link copied) in Safari imports
+- [ ] Paper sheet previews follow the page color and line color; dark pages never flash white

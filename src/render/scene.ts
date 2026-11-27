@@ -2,7 +2,7 @@ import type { InkDoc, LiveInk, Rect } from '../core/types.ts';
 import type { SoloLayer } from '../settings/types.ts';
 import { rectsIntersect, inflateRect } from '../core/geometry.ts';
 import { pageRect, pageOrigin } from '../core/layout.ts';
-import { BLEND_ORDER } from '../core/paint.ts';
+import { BLEND_ORDER, MARKER_ALPHA } from '../core/paint.ts';
 import { themeOf } from '../core/theme.ts';
 import { pageImage } from './pageImage.ts';
 import { drawPageInk } from './pageInk.ts';
@@ -152,23 +152,9 @@ export function drawScene<V>(
     a.restore();
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (layer === 'add') {
-      // Additive ink darkens what lies below first (multiply by a gray mask of its coverage), then adds itself.
-      opts.scratch.b = growCanvas(opts.scratch.b, w, h);
-      const b = context2d(opts.scratch.b);
-      const g = Math.round(255 * (1 - opts.additiveDark));
-      b.setTransform(1, 0, 0, 1, 0, 0);
-      b.globalCompositeOperation = 'source-over';
-      b.clearRect(0, 0, w, h);
-      b.drawImage(opts.scratch.a, 0, 0, w, h, 0, 0, w, h);
-      b.globalCompositeOperation = 'source-in';
-      b.fillStyle = `rgb(${g},${g},${g})`;
-      b.fillRect(0, 0, w, h);
-      b.globalCompositeOperation = 'source-over';
-      ctx.globalCompositeOperation = 'multiply';
-      ctx.drawImage(opts.scratch.b, 0, 0, w, h, dev.x, dev.y, w, h);
-      ctx.globalCompositeOperation = 'lighter';
-    } else ctx.globalCompositeOperation = 'multiply';
+    // The whole marker layer at MARKER_ALPHA, truly added or multiplied (no darkening, no brightening).
+    ctx.globalAlpha = MARKER_ALPHA;
+    ctx.globalCompositeOperation = layer === 'add' ? 'lighter' : 'multiply';
     ctx.drawImage(opts.scratch.a, 0, 0, w, h, dev.x, dev.y, w, h);
     ctx.restore();
   }

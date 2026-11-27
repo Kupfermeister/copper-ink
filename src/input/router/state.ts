@@ -93,6 +93,8 @@ export interface RecentTouchSize {
 export interface RouterState {
   tool: Tool | null;
   eraserTool: Tool | null;
+  /** The lasso: one finger may draw its loop or drag its selection. */
+  lassoTool: Tool | null;
   fingerCapture: FingerCaptureFn | null;
   rect: DOMRect;
   stroke: StrokeRec | null;
@@ -128,6 +130,7 @@ export function createRouterState(rect: DOMRect): RouterState {
   return {
     tool: null,
     eraserTool: null,
+    lassoTool: null,
     fingerCapture: null,
     rect,
     stroke: null,

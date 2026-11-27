@@ -2,6 +2,7 @@ import type { InkDoc, Rect } from '../core/types.ts';
 import { inflateRect } from '../core/geometry.ts';
 import { contentBounds, pageSize } from '../core/layout.ts';
 import { themeOf } from '../core/theme.ts';
+import { MARKER_ALPHA } from '../core/paint.ts';
 import { pageImage } from './pageImage.ts';
 import { drawPageInk } from './pageInk.ts';
 import { drawPageObjects } from './pageObjects.ts';
@@ -33,7 +34,7 @@ export function renderPageToCanvas(
   pageIndex: number,
   cssWidth: number,
   dpr: number,
-  additiveDark = 0.2,
+  _additiveDark = 0.2,
   area?: Rect,
 ): HTMLCanvasElement {
   const page = doc.data.pages[pageIndex];
@@ -81,23 +82,8 @@ export function renderPageToCanvas(
     drawPageInk(tctx, page.items, ORIGIN, bounds, layer, null, view);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (layer === 'add') {
-      // Additive ink first darkens what is below it a little, as on screen.
-      const shade = document.createElement('canvas');
-      shade.width = canvas.width;
-      shade.height = canvas.height;
-      const sctx = shade.getContext('2d');
-      if (sctx) {
-        const g = Math.round(255 * (1 - additiveDark));
-        sctx.drawImage(top, 0, 0);
-        sctx.globalCompositeOperation = 'source-in';
-        sctx.fillStyle = `rgb(${g},${g},${g})`;
-        sctx.fillRect(0, 0, shade.width, shade.height);
-        ctx.globalCompositeOperation = 'multiply';
-        ctx.drawImage(shade, 0, 0);
-      }
-      shade.width = shade.height = 0;
-    }
+    // As on screen: the whole marker layer at MARKER_ALPHA, truly added or multiplied.
+    ctx.globalAlpha = MARKER_ALPHA;
     ctx.globalCompositeOperation = layer === 'multiply' ? 'multiply' : 'lighter';
     ctx.drawImage(top, 0, 0);
     ctx.restore();

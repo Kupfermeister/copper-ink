@@ -1,12 +1,12 @@
 import { RemoveItemsCommand } from '../core/commands/ink.ts';
 import { Emitter } from '../core/emitter.ts';
 import { inflateRect, unionRect } from '../core/geometry.ts';
-import { pageOrigin, pageRect } from '../core/layout.ts';
+import { pageOrigin } from '../core/layout.ts';
 import { BLEND_ORDER, blendOf } from '../core/paint.ts';
 import type { InkLayer, LiveInk, Point, Rect, StrokeItem, Unsub } from '../core/types.ts';
 import { itemShape, paintItem } from '../render/strokes.ts';
+import { commitMoveAcross, deleteMarkers, duplicateSelection, hasMarkers } from './lasso/actions.ts';
 import {
-  commitMove,
   deleteTargets,
   hiddenIds,
   hitsSelection,
@@ -102,6 +102,11 @@ export interface LassoTool extends Tool {
   selection(): LassoSelection | null;
   clearSelection(): void;
   deleteSelection(): void;
+  /** Copies the selection (a little offset) and selects the copies. */
+  duplicateSelection(): void;
+  hasMarkers(): boolean;
+  /** Deletes only the highlighter strokes of the selection. */
+  deleteMarkers(): void;
   recolor(color: string): void;
   onSelection(fn: (s: LassoSelection | null) => void): Unsub;
 }
@@ -181,7 +186,8 @@ export function createLassoTool(ctx: ToolContext): LassoTool {
       const l = blendOf(s.item.color);
       let list = byLayer.get(l);
       if (!list) byLayer.set(l, (list = []));
-      list.push({ item: s.item, origin: pageOrigin(ctx.doc, s.index), clip: pageRect(ctx.doc, s.index) });
+      // No page clip: a drag may carry ink onto another page.
+      list.push({ item: s.item, origin: pageOrigin(ctx.doc, s.index), clip: null });
     }
     movers = BLEND_ORDER.filter((l) => byLayer.has(l)).map((l) => new MoveInk(l, byLayer.get(l) ?? [], snapped));
     for (const m of movers) ctx.renderer.addLive(m);
@@ -264,7 +270,7 @@ export function createLassoTool(ctx: ToolContext): LassoTool {
         show();
         notify();
       } else if (st.mode === 'move') {
-        if (Math.hypot(st.offset.x, st.offset.y) * ctx.vp.zoom > MOVE_SLOP_PX) commitMove(st);
+        if (Math.hypot(st.offset.x, st.offset.y) * ctx.vp.zoom > MOVE_SLOP_PX) commitMoveAcross(st);
         stopMovers();
         st.mode = 'idle';
         st.offset = { x: 0, y: 0 };
@@ -294,6 +300,22 @@ export function createLassoTool(ctx: ToolContext): LassoTool {
       if (targets.length === 0) return;
       st.sel = new Map();
       ctx.history.exec(new RemoveItemsCommand(targets));
+      show();
+      notify();
+    },
+    duplicateSelection() {
+      if (st.sel.size === 0) return;
+      recoloring = true;
+      duplicateSelection(st);
+      recoloring = false;
+      show();
+      notify();
+    },
+    hasMarkers: () => hasMarkers(st),
+    deleteMarkers() {
+      recoloring = true;
+      deleteMarkers(st);
+      recoloring = false;
       show();
       notify();
     },

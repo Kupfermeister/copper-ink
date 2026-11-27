@@ -5,9 +5,13 @@ import { TOOL_SPECS } from '../src/tools/builtin.ts';
 
 describe('tool registry', () => {
   it('has tool defaults for every tool with saved options, in toolbar order', () => {
-    const withOptions = TOOL_SPECS.map((s) => s.id).filter((id) => id in DEFAULT_SETTINGS.tools);
-    expect(Object.keys(DEFAULT_SETTINGS.tools)).toEqual(withOptions);
-    expect(Object.keys(DEFAULT_SETTINGS.presets)).toEqual(withOptions);
+    // Saved key order is v0.6.0's: the retired feather keeps its place, tools added since come last (glow).
+    const ids = new Set(TOOL_SPECS.map((s) => s.id));
+    const saved = ['pen', 'feather', 'highlighter', 'fill', 'eraser', 'lasso', 'objects', 'glow'];
+    expect(Object.keys(DEFAULT_SETTINGS.tools)).toEqual(saved);
+    expect(Object.keys(DEFAULT_SETTINGS.presets)).toEqual(saved);
+    for (const id of saved) if (id !== 'feather') expect(ids.has(id)).toBe(true);
+    expect(ids.has('feather')).toBe(false);
   });
 
   it('has unique tool ids', () => {

@@ -121,18 +121,30 @@ async function openNote(Ctor: PluginCtor, text: string) {
  */
 const INTENDED = [
   /pre\.pn-debug-stats text: /,
-  /details\.pn-debug-tuning\[1\]\/div\.pn-debug-controls\[[23]\]: (label\.pn-debug-row|div\.pn-debug-hint) -> \(none\)/,
+  // Debug tuning sliders changed (palm time moved to settings, additive darkening went with true additive ink).
+  /details\.pn-debug-tuning\[1\]\//,
+  // The feather's toolbar button is the glow pen now (v21).
+  /div\.pn-toolbar-scroll\[0\]\/div\.pn-group\[1\]\/button\.pn-btn\.pn-tool(\[0\]\/svg\.pn-icon\[[0-9]\]: \(none\) -> path| attrs: aria-label=Feather)/,
+  // The ballpoint has the feather's chisel as a second tip, and tip buttons carry their size.
+  /pn-subbar\.pn-toolbar\[0\]\/div\.pn-toolbar-scroll\[2\]/,
+  // The selection bar gained Duplicate and Delete markers.
+  /div\.pn-selbar\[[12]\]: \(none\) -> button\.pn-selbar-btn/,
   /div\.pn-topbar\[2\]: div\.pn-topbar-spacer -> div\.pn-topbar-corner\.pn-topbar-spacer/,
 ];
 
 /** Saved settings as v0.6.0 would write them: without the v17 keys (oneTap, palm switches), version 16. */
-function withoutV17(x: unknown): unknown {
-  if (Array.isArray(x)) return x.map(withoutV17);
+function withoutV17(x: unknown, like: unknown): unknown {
+  if (Array.isArray(x)) {
+    // The ballpoint's tip list grew by the former feather's tips (v21): compare only the v0.6.0 part.
+    const n = Array.isArray(like) ? like.length : x.length;
+    return x.slice(0, n).map((v, i) => withoutV17(v, Array.isArray(like) ? like[i] : undefined));
+  }
   if (typeof x !== 'object' || x === null) return x;
+  const ref = (typeof like === 'object' && like !== null ? like : {}) as Record<string, unknown>;
   const o: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(x)) {
-    if (['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'oneTap', 'windowed'].includes(k)) continue;
-    o[k] = k === 'settingsVersion' && v === 19 ? 16 : withoutV17(v);
+    if (['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'oneTap', 'windowed', 'fingerLasso', 'glow'].includes(k)) continue;
+    o[k] = k === 'settingsVersion' && v === 21 ? 16 : withoutV17(v, ref[k]);
   }
   return o;
 }
@@ -156,7 +168,7 @@ describe('ink view DOM parity', () => {
     ref.snap.editor.forEach((t, i) => expect(diffTrees(t, neu.snap.editor[i]).filter((d) => !INTENDED.some((re) => re.test(d)))).toEqual([]));
     // Closing the leaf leaves the same note bytes and remembered view state.
     expect(neu.savedNote).toBe(ref.savedNote);
-    expect(withoutV17(neu.settingsAfter)).toEqual(ref.settingsAfter);
+    expect(withoutV17(neu.settingsAfter, ref.settingsAfter)).toEqual(ref.settingsAfter);
   });
 });
 

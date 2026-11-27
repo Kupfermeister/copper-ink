@@ -2,11 +2,12 @@ import { newPage } from '../../core/doc.ts';
 import { isTurned, isTurnedRight } from '../../core/layout.ts';
 import type { PageMove } from '../../core/types.ts';
 import { PlacePagesCommand } from '../../core/commands/pages.ts';
-import { composePage, type ImportRecipe } from '../../render/imageOps.ts';
+import { composePage, enhanceDocument, type ImportRecipe } from '../../render/imageOps.ts';
 import { imageFileToCanvas, pickFiles } from '../../tools/kit/filePicker.ts';
 import { runImportWizard, type WizardResult } from '../../tools/kit/importWizard.ts';
 import type { Cell, PageModeCtx } from '../pageMode.ts';
 import { IMPORT_MAX_SIDE, IMPORT_PX } from './constants.ts';
+import { clipboardFiles } from './pasteSource.ts';
 
 interface PdfViewport {
   width: number;
@@ -40,7 +41,12 @@ interface ImportedImage {
 interface Quality {
   px: number;
   q: number;
+  /** Camera scans: clean up the lighting so the page looks scanned. */
+  enhance?: boolean;
 }
+
+/** Camera scans: sharper pages, less compression, cleaned up. */
+const CAMERA_QUALITY: Quality = { px: 3, q: 0.92, enhance: true };
 
 interface Progress {
   set(text: string): void;
@@ -57,6 +63,7 @@ function compose(s: PageModeCtx, src: HTMLCanvasElement, recipe: ImportRecipe, q
   const { pageWidth: W, pageHeight: H } = s.doc.data;
   const turned = isTurned(s.doc);
   const page = composePage(src, recipe, turned ? H : W, turned ? W : H, quality.px);
+  if (quality.enhance) enhanceDocument(page);
   let out = page;
   if (turned) {
     out = document.createElement('canvas');
@@ -140,7 +147,7 @@ function progress(s: PageModeCtx): Progress {
 /** Lets the progress text paint. */
 const yieldFrame = (): Promise<void> => new Promise((res) => window.setTimeout(res, 0));
 
-async function importFiles(s: PageModeCtx, files: File[], at: Cell): Promise<void> {
+async function importFiles(s: PageModeCtx, files: File[], at: Cell, camera = false): Promise<void> {
   const host = s.host;
   host.debug.log('Import:', files.map((f) => `${f.name || '?'} ${f.type} ${f.size}`).join(', '));
   const images: ImportedImage[] = [];
@@ -209,7 +216,7 @@ async function importFiles(s: PageModeCtx, files: File[], at: Cell): Promise<voi
           await yieldFrame();
           const cv = await readImage(file);
           try {
-            const quality = qualityFor(files.length);
+            const quality = camera ? CAMERA_QUALITY : qualityFor(files.length);
             if (recipe) images.push(compose(s, cv, recipe, quality));
             else {
               prog.set('');
@@ -239,7 +246,7 @@ async function importFiles(s: PageModeCtx, files: File[], at: Cell): Promise<voi
 
 const pickAndImport = async (s: PageModeCtx, accept: string, at: Cell, camera = false): Promise<void> => {
   const files = await pickFiles(accept, !camera, camera);
-  if (files.length > 0) await importFiles(s, files, at);
+  if (files.length > 0) await importFiles(s, files, at, camera);
 };
 
 export const importFromFiles = (s: PageModeCtx, at: Cell): Promise<void> =>
@@ -252,15 +259,13 @@ export async function importFromClipboard(s: PageModeCtx, at: Cell): Promise<voi
     s.toast('This device does not let apps read the clipboard');
     return;
   }
-  const files: File[] = [];
-  for (const item of await navigator.clipboard.read()) {
-    const type = item.types.find((t) => t === 'application/pdf') ?? item.types.find((t) => t.startsWith('image/'));
-    if (type)
-      files.push(
-        new File([await item.getType(type)], type === 'application/pdf' ? 'clipboard.pdf' : 'clipboard.png', {
-          type,
-        }),
-      );
+  let files: File[];
+  try {
+    files = await clipboardFiles(s.host.fetchUrl?.bind(s.host));
+  } catch (err) {
+    s.host.debug.warn('Clipboard read failed', err);
+    s.toast('The clipboard could not be read (allow pasting when asked)');
+    return;
   }
   if (files.length === 0) s.toast('No image or document on the clipboard');
   else await importFiles(s, files, at);

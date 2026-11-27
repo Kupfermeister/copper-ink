@@ -129,3 +129,63 @@
   --pn-sb: 0px;
   --pn-sl: 0px;
 }
+/* Selection bar: Duplicate is not destructive. */
+.pn-editor .pn-selbar-btn:nth-child(2) {
+  color: var(--pn-fg);
+}
+.pn-editor .pn-selbar-btn[hidden] {
+  display: none;
+}
+/* Tip buttons show their size number in the corner (dots alone only tell big from small). */
+.pn-editor .pn-btn.pn-tipbtn {
+  position: relative;
+}
+.pn-editor .pn-tipbtn[data-size]::before {
+  content: attr(data-size);
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  color: var(--pn-muted);
+  font: 600 8.5px/1 var(--font-interface, system-ui, sans-serif);
+  pointer-events: none;
+}
+/* Glow pen core color. */
+.pn-editor .pn-chip.pn-glow-core {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pn-editor .pn-glow-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--pn-line), 0 0 6px currentColor;
+}
+.pn-editor .pn-glow-cores {
+  display: flex;
+  gap: 10px;
+  padding: 6px 4px;
+}
+.pn-editor .pn-glow-cores .pn-glow-dot {
+  width: 30px;
+  height: 30px;
+}
+.pn-editor .pn-glow-cores .pn-glow-dot.is-active {
+  box-shadow: 0 0 0 2px var(--pn-pop), 0 0 0 4px var(--pn-accent);
+}
+/* Paper previews in the page sheet follow the page color and line color being picked. */
+.pn-editor .pn-sheet-row .pn-mini {
+  background-color: var(--pn-mini-paper, #fff);
+}
+.pn-editor .pn-sheet-row .pn-mini[data-paper=lined] {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 11px, var(--pn-mini-line, rgba(100, 120, 190, 0.5)) 11px 12px);
+}
+.pn-editor .pn-sheet-row .pn-mini[data-paper=grid] {
+  background-image:
+    linear-gradient(var(--pn-mini-line, rgba(100, 120, 190, 0.4)) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pn-mini-line, rgba(100, 120, 190, 0.4)) 1px, transparent 1px);
+}
+.pn-editor .pn-sheet-row .pn-mini[data-paper=dots] {
+  background-image: radial-gradient(var(--pn-mini-line, rgba(90, 105, 150, 0.7)) 1px, transparent 1.3px);
+}

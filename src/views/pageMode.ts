@@ -19,6 +19,8 @@ export interface PageModeHost {
   noteFolder: string;
   openExternally?(path: string): void;
   loadPdf?(): Promise<PdfJs>;
+  /** Downloads a URL without CORS limits (pasting a copied web image or PDF link). */
+  fetchUrl?(url: string): Promise<{ data: ArrayBuffer; type: string }>;
 }
 
 export interface PageModeDeps {

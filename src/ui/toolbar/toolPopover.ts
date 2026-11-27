@@ -14,7 +14,8 @@ import type { ToolbarCtx } from './toolbar.ts';
 /** Is this preset what the tool currently draws with? */
 export function isCurrentTip(id: ToolId, t: TipPreset, ts: ToolSettings): boolean {
   if (Math.abs(t.size - ts.size) > 1e-6) return false;
-  if (id === 'eraser') return (t.erase ?? 'object') === (ts.eraseMode ?? 'object');
+  if (id === 'eraser')
+    return (t.erase ?? 'object') === (ts.eraseMode ?? 'object') && !!t.markers === !!ts.eraseMarkers;
   const shape = ts.tip?.shape ?? 'round';
   return shape !== t.shape
     ? false
@@ -24,12 +25,13 @@ export function isCurrentTip(id: ToolId, t: TipPreset, ts: ToolSettings): boolea
 
 /** Makes the tool draw with a tip preset. */
 export function useTip(ctx: ToolbarCtx, id: ToolId, t: TipPreset): void {
-  if (id === 'eraser') ctx.setTool(id, { size: t.size, eraseMode: t.erase ?? 'object' });
+  if (id === 'eraser') ctx.setTool(id, { size: t.size, eraseMode: t.erase ?? 'object', eraseMarkers: !!t.markers });
   else if (id === 'fill') ctx.setTool(id, { size: t.size });
   else ctx.setTool(id, { size: t.size, tip: { shape: t.shape, angle: t.angle, thin: t.thin, follow: false } });
 }
 
-const eraseLabel = (t: TipPreset): string => ((t.erase ?? 'object') === 'precise' ? 'Precise eraser' : 'Stroke eraser');
+const eraseLabel = (t: TipPreset): string =>
+  `${(t.erase ?? 'object') === 'precise' ? 'Precise eraser' : 'Stroke eraser'}${t.markers ? ', markers only' : ''}`;
 export const tipLabel = (id: ToolId, t: TipPreset): string =>
   id === 'eraser' ? `${eraseLabel(t)} ${fmt1(t.size)}` : `${t.shape === 'round' ? 'Ball' : 'Chisel'} ${fmt1(t.size)}`;
 
@@ -110,10 +112,18 @@ export function buildTipMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HTML
         cur().erase ?? 'object',
         (erase) => apply({ erase }),
       ),
+      segmented<'all' | 'markers'>(
+        [
+          ['all', 'All ink'],
+          ['markers', 'Markers only'],
+        ],
+        cur().markers ? 'markers' : 'all',
+        (v) => apply({ markers: v === 'markers' }),
+      ),
       el(
         'div',
         'pn-menu-hint',
-        'Whole strokes: everything the eraser touches disappears. Precisely: cuts the ink exactly at the eraser edge.',
+        'Whole strokes: everything the eraser touches disappears. Precisely: cuts the ink exactly at the eraser edge (fills keep an outline around it). Markers only: pen ink stays.',
       ),
     );
   }

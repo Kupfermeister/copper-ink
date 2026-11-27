@@ -4,6 +4,7 @@ import { RemoveItemsCommand, ReplaceItemsCommand } from '../core/commands/ink.ts
 import { newId } from '../core/doc.ts';
 import { inflateRect } from '../core/geometry.ts';
 import { cutPoints, strokeHitsCapsule } from '../core/ink/capsule.ts';
+import { cutFill } from '../core/ink/fillCut.ts';
 import { fitKnots } from '../core/ink/fit.ts';
 import { computeStrokeBBox, strokePolyline } from '../core/ink/shape.ts';
 import { locate, pageOrigin, pageRect } from '../core/layout.ts';
@@ -94,6 +95,8 @@ export function createEraserTool(ctx: ToolContext): Tool {
   let cursor: InputPoint | null = null;
   let active = false;
   let mode: 'object' | 'precise' = 'object';
+  /** The tip erases highlighter ink only. */
+  let markersOnly = false;
   let unsubRing: Unsub | null = null;
 
   const radius = (): number => ctx.toolSettings('eraser').size / ctx.vp.zoom;
@@ -133,7 +136,8 @@ export function createEraserTool(ctx: ToolContext): Tool {
         { x: Math.min(la.x, lb.x), y: Math.min(la.y, lb.y), w: Math.abs(la.x - lb.x), h: Math.abs(la.y - lb.y) },
         r,
       );
-      for (const s of ctx.doc.queryRect(page.id, box)) yield { i, pageId: page.id, la, lb, s };
+      for (const s of ctx.doc.queryRect(page.id, box))
+        if (!markersOnly || s.brush === 'highlighter') yield { i, pageId: page.id, la, lb, s };
     }
   }
 
@@ -158,7 +162,9 @@ export function createEraserTool(ctx: ToolContext): Tool {
       const next: number[][] = [];
       let hit = false;
       for (const piece of cut ? cut.pieces : [Array.from(strokePolyline(s))]) {
-        const parts = cutPoints(piece, la, lb, reach);
+        // A fill keeps one outline that goes round the eraser; lines fall apart into pieces.
+        const ring = s.brush === 'fill' ? cutFill(piece, la, lb, reach) : null;
+        const parts = s.brush === 'fill' ? (ring ? (ring.length > 0 ? [ring] : []) : null) : cutPoints(piece, la, lb, reach);
         if (parts) {
           hit = true;
           next.push(...parts);
@@ -245,6 +251,7 @@ export function createEraserTool(ctx: ToolContext): Tool {
       reset();
       active = true;
       mode = ctx.toolSettings('eraser').eraseMode === 'precise' ? 'precise' : 'object';
+      markersOnly = ctx.toolSettings('eraser').eraseMarkers === true;
       unsubRing = ctx.renderer.addOverlay(ring);
       feed(pts);
     },

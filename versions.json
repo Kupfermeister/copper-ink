@@ -233,6 +233,15 @@
       "semver": "0.6.7",
       "date": "2026-11-27",
       "summary": "Smooth pan/zoom: blurry backup of every page (no white), sharp tiles fade in over 1 s and only redraw when the zoom is clearly off, nothing new drawn mid-gesture; editor is a normal Obsidian tab by default"
+    },
+    {
+      "index": 28,
+      "name": "JadePersimmon28",
+      "color": "Jade",
+      "fruit": "Persimmon",
+      "semver": "0.6.8",
+      "date": "2026-11-27",
+      "summary": "Markers 60% true add/multiply, finger lasso + duplicate/delete markers/cross-page moves, glow pen (feather tips moved to ballpoint), relative tip previews, markers-only eraser, fill erase keeps outline, cleaner camera scans, Safari clipboard paste, paper previews in page colors"
     }
   ]
 }

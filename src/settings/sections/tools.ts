@@ -18,6 +18,10 @@ export interface ToolSettings {
   tip?: ToolTip;
   /** Eraser: whole strokes, or cut exactly at the eraser edge. */
   eraseMode?: 'object' | 'precise';
+  /** Eraser: erases highlighter ink only. */
+  eraseMarkers?: boolean;
+  /** Glow pen: color of the bright core (the tool color is the glow around it). */
+  inner?: string;
 }
 
 /** A tip profile. Ball: a circle of `size`. Chisel (nib): a line `size` wide and `thin` thick, turned by `angle` degrees. */
@@ -28,6 +32,8 @@ export interface TipPreset {
   angle: number;
   /** Eraser tips only: whole strokes, or cut exactly at the eraser edge. */
   erase?: 'object' | 'precise';
+  /** Eraser tips only: erase highlighter ink only. */
+  markers?: boolean;
 }
 
 export interface ToolPresets {
@@ -52,11 +58,14 @@ export const DEFAULT_TOOLS: Record<string, ToolSettings> = {
   eraser: { color: '#000000', size: 18, eraseMode: 'object' },
   lasso: { color: '#111111', size: 1 },
   objects: { color: '#111111', size: 18 },
+  // v21, appended to keep the saved key order. Purple glow round a magenta core.
+  glow: { color: '#8b5cf6', size: 2, inner: '#ff4fd8', tip: { shape: 'round', angle: 0, thin: 2, follow: false } },
 };
 
 /** Default presets.* (key order is the saved data.json order; the v4 migration loops over these keys). */
 export const DEFAULT_PRESETS: Record<string, ToolPresets> = {
-  pen: { colors: ['#111111'], tips: [ball(2)] },
+  // v21: the former feather's chisel is a ballpoint tip.
+  pen: { colors: ['#111111'], tips: [ball(2), chisel(4.5, 0.8, 145)] },
   feather: { colors: ['#111111'], tips: [chisel(4.5, 0.8, 145)] },
   highlighter: {
     colors: ['#ff7733/overlay', '#ffdd00/overlay', '#66dd44/overlay', '#33bbff/overlay'],
@@ -66,4 +75,5 @@ export const DEFAULT_PRESETS: Record<string, ToolPresets> = {
   eraser: { colors: [], tips: [eraserTip(18, 'object')] },
   lasso: { colors: ['#111111'], tips: [] },
   objects: { colors: ['#111111'], tips: [] },
+  glow: { colors: ['#8b5cf6', '#ec4899', '#22d3ee', '#f59e0b'], tips: [ball(1.2), ball(2), ball(3.5)] },
 };

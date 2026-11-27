@@ -3,6 +3,7 @@ import type {
   Settings,
   ToolTip,
   ToolPresets,
+  TipPreset,
   LegacySettingsFields,
   LegacyGestures,
   LegacyToolPresets,
@@ -151,6 +152,19 @@ export function mergeSettings(loaded: unknown): Settings {
     // v19 (WINDOWED): writing inside the tab becomes the default, also for notes set up before.
     s.windowed = true;
     s.settingsVersion = 19;
+  }
+  if (from < 20) {
+    // v20: "One finger selects"; its default comes from the merge.
+    s.settingsVersion = 20;
+  }
+  if (from < 21) {
+    // v21: the feather tool is gone; its tips join the ballpoint's (the glow pen's defaults come from the merge).
+    const same = (a: TipPreset, b: TipPreset): boolean =>
+      a.shape === b.shape && a.size === b.size && a.thin === b.thin && a.angle === b.angle;
+    const pen = s.presets.pen;
+    const feather = s.presets.feather?.tips ?? [];
+    if (pen) s.presets.pen = { ...pen, tips: [...pen.tips, ...feather.filter((t) => !pen.tips.some((p) => same(p, t)))] };
+    s.settingsVersion = 21;
   }
   return s;
 }

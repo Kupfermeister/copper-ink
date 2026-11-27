@@ -108,6 +108,7 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
   const router = createInputRouter(renderer.surface, { vp, renderer, settings, platform, debug });
   router.setTool(registry.active());
   router.setEraserTool(registry.get('eraser') ?? null);
+  router.setLassoTool(lasso);
 
   let panel: DebugPanel | null = null;
   let closing = false;
@@ -234,7 +235,8 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
     onChange(active) {
       if (active) {
         flush();
-        for (const t of registry.list()) t.dismiss?.();
+        // A lasso selection stays through page mode (zoomed far out).
+        for (const t of registry.list()) if (t !== lasso) t.dismiss?.();
         if (!objects.dismiss) objects.clear();
         toolbar.dismiss();
         router.setTool(pageMode.tool);
@@ -318,6 +320,11 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
     router.onTap((fingers, pts) => {
       const g = settings().gestures;
       if (fingers === 1) {
+        // A tap beside a lasso selection lets go of it.
+        if (lasso.hasSelection() && !pageMode.active && !lasso.hits(vp.screenToWorld(pts[0]))) {
+          lasso.clearSelection();
+          return;
+        }
         const link = pageMode.active ? null : objects.linkAtScreen(pts[0]);
         if (link && host.openLink) host.openLink(link);
         else if (pageMode.active) pageMode.tap(pts[0]);

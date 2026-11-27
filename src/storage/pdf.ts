@@ -77,7 +77,7 @@ export function buildPdf(pages: readonly PdfPage[]): Uint8Array {
     obj(id, `<< ${dict} /Filter /FlateDecode /Length ${z.length} >>`, z);
   };
   put('%PDF-1.5\n');
-  const states = '/ExtGState << /Mul << /BM /Multiply >> /Scr << /BM /Screen >> /Pat << /ca 0.18 >> >>';
+  const states = '/ExtGState << /Mul << /BM /Multiply /CA 0.6 /ca 0.6 >> /Scr << /BM /Screen /CA 0.6 /ca 0.6 >> /Pat << /ca 0.18 >> >>';
   const kids: number[] = [];
   for (const p of pages) {
     const pageId = next++;

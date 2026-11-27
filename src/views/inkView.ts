@@ -1,4 +1,4 @@
-import { Platform, TFile, TFolder, TextFileView, loadPdfJs, normalizePath } from 'obsidian';
+import { Platform, TFile, TFolder, TextFileView, loadPdfJs, normalizePath, requestUrl } from 'obsidian';
 import type { App, WorkspaceLeaf } from 'obsidian';
 import { INK_EXT, VIEW_TYPE_INK } from '../core/constants.ts';
 import { createDoc, newDocData } from '../core/doc.ts';
@@ -294,6 +294,10 @@ export class InkView extends TextFileView implements PreviewHost, SaveHost {
       saveDebugReport: (text) => plugin.saveDebugReport(text),
       noteFolder: folderOf(this.file),
       loadPdf: () => loadPdfJs() as Promise<PdfJs>,
+      fetchUrl: async (url) => {
+        const res = await requestUrl({ url });
+        return { data: res.arrayBuffer, type: res.headers['content-type'] ?? '' };
+      },
       files: this.filesApi(),
       openLink: (target) => {
         const source = this.file?.path ?? '';

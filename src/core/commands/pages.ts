@@ -38,7 +38,11 @@ export class AddPageCommand implements Command {
       for (const p of doc.data.pages) if (p.col >= col) moves.push({ id: p.id, col: p.col + 1, row: p.row });
     }
     doc.movePages(moves);
-    doc.insertPage(this.page, doc.data.pages.length);
+    // In reading order (column by column, top down), so page numbers, exports and neighbours follow the grid.
+    const before = doc.data.pages.filter(
+      (p) => p.col < this.page.col || (p.col === this.page.col && p.row < this.page.row),
+    ).length;
+    doc.insertPage(this.page, before);
   }
 
   undo(doc: InkDoc): void {

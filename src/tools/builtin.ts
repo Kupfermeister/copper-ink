@@ -15,11 +15,14 @@ export interface BuiltinToolContext extends ToolContext {
 
 interface PenSpec extends ToolSpec {
   brush: BrushKind;
+  /** Draws the glow pen's three layers. */
+  glow?: boolean;
 }
 
 export const PEN_SPECS: readonly PenSpec[] = [
-  { id: 'pen', brush: 'pen', label: 'Ballpoint', icon: 'pen', sizeRange: [0.3, 12], defaultInk: true, shapeTool: true },
-  { id: 'feather', brush: 'pen', label: 'Feather', icon: 'feather', sizeRange: [1, 20], defaultInk: true, shapeTool: true },
+  // The feather is gone: its chisel tip is one of the ballpoint's tips (settings v21).
+  { id: 'pen', brush: 'pen', label: 'Ballpoint', icon: 'pen', sizeRange: [0.3, 20], defaultInk: true, shapeTool: true },
+  { id: 'glow', brush: 'pen', label: 'Glow pen', icon: 'glow', sizeRange: [0.5, 8], glow: true },
   { id: 'highlighter', brush: 'highlighter', label: 'Highlighter', icon: 'highlighter', sizeRange: [4, 40], shapeTool: true },
   { id: 'fill', brush: 'fill', label: 'Fill pen', icon: 'fill', sizeRange: [0.5, 8] },
 ];
@@ -34,13 +37,13 @@ export const TOOL_SPECS: readonly ToolSpec[] = [...PEN_SPECS, ERASER_SPEC, LASSO
 /** The lasso is a parameter so the caller can keep a typed handle on it. */
 export function createDefaultTools(ctx: BuiltinToolContext, lasso: Tool = createLassoTool(ctx)): Tool[] {
   // Same creation order as the bundle's editor: pens, eraser, objects, snip.
-  const tools: Tool[] = [...PEN_SPECS.map((s) => createPenTool(ctx, s.id, s.brush, s.label, s.icon)), createEraserTool(ctx), lasso];
+  const tools: Tool[] = [...PEN_SPECS.map((s) => createPenTool(ctx, s.id, s.brush, s.label, s.icon, s.glow)), createEraserTool(ctx), lasso];
   const objects = createObjectsTool(ctx, ctx.root);
   tools.push(objects, objects.imageTool, createSnipTool(ctx, ctx.toast));
   return tools;
 }
 
-/** [min, max] of each tool's size slider (pen, feather, highlighter, fill, eraser). */
+/** [min, max] of each tool's size slider (pen, glow, highlighter, fill, eraser). */
 export const SIZE_RANGE: Partial<Record<ToolId, [number, number]>> = Object.fromEntries(
   TOOL_SPECS.flatMap((s) => (s.sizeRange ? [[s.id, s.sizeRange]] : [])),
 );

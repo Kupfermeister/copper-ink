@@ -62,6 +62,8 @@ export interface InputSettings {
   palmUndoDrag: boolean;
   /** v17: once the Pencil has been used, only two fingers scroll (one finger still taps). */
   palmTwoFingerScroll: boolean;
+  /** v20: one-finger drags draw a lasso loop, whatever tool is active. */
+  fingerLasso: boolean;
 }
 
 /* ---------- Ink section ---------- */
@@ -91,7 +93,7 @@ export interface InkSettings {
 
 /* ---------- Tools section ---------- */
 
-export type BuiltinToolId = 'pen' | 'feather' | 'highlighter' | 'fill' | 'eraser' | 'lasso' | 'objects';
+export type BuiltinToolId = 'pen' | 'feather' | 'glow' | 'highlighter' | 'fill' | 'eraser' | 'lasso' | 'objects';
 /** Built-in ids plus any id a saved data.json may carry (migrations loop Object.keys(tools/presets)). */
 export type SettingsToolId = BuiltinToolId | (string & {});
 
@@ -114,6 +116,10 @@ export interface ToolSettings {
   tip?: ToolTip;
   /** Eraser: whole strokes, or cut exactly at the eraser edge. */
   eraseMode?: EraseMode;
+  /** Eraser: erases highlighter ink only. */
+  eraseMarkers?: boolean;
+  /** Glow pen: color of the bright core (the tool color is the glow around it). */
+  inner?: string;
 }
 
 /** A tip profile. Ball: a circle of `size`. Chisel (nib): a line `size` wide and `thin` thick, turned by `angle` degrees. */
@@ -124,6 +130,8 @@ export interface TipPreset {
   angle: number;
   /** Eraser tips only. */
   erase?: EraseMode;
+  /** Eraser tips only: erase highlighter ink only. */
+  markers?: boolean;
 }
 
 export interface ToolPresets {

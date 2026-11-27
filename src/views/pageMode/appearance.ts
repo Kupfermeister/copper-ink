@@ -107,6 +107,14 @@ function themeEditor(initial: PageTheme, onChange: (t: PageTheme) => void): HTML
   return wrap;
 }
 
+/** The line color, stronger: on a 64 px preview the page's faint lines would vanish. */
+function miniLine(accent: string): string {
+  const m = /rgba?\(([^)]+)\)/.exec(accent);
+  if (!m) return accent;
+  const [r, g, b, a = '1'] = m[1].split(',').map((v) => v.trim());
+  return `rgba(${r}, ${g}, ${b}, ${Math.min(0.85, Number(a) * 3)})`;
+}
+
 /**
  * The paper sheet: paper tiles, the theme editor and, when `from` is given (a new page), the import sources that
  * fill pages from there instead.
@@ -130,6 +138,12 @@ export function paperSheet(
   head.textContent = title;
   const row = document.createElement('div');
   row.className = 'pn-sheet-row';
+  // The paper previews show the page color and line color being picked.
+  const paint = (): void => {
+    row.style.setProperty('--pn-mini-paper', theme.paper);
+    row.style.setProperty('--pn-mini-line', miniLine(theme.accent));
+  };
+  paint();
   for (const [paper, name] of PAPER_CHOICES) {
     const tile = document.createElement('button');
     tile.type = 'button';
@@ -152,6 +166,7 @@ export function paperSheet(
     row,
     themeEditor(theme, (t) => {
       theme = t;
+      paint();
     }),
   );
   if (from) {

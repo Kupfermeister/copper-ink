@@ -5,6 +5,11 @@ import type { BrushKind, InkLayer, Paint, Tip } from './types.ts';
 /** Which ink layer a stroke lives on. Ink is always opaque; the layers blend with what is below them. */
 export type Blend = InkLayer;
 export const BLEND_ORDER: readonly Blend[] = ['normal', 'multiply', 'add'];
+/**
+ * Opacity of the whole multiply and add (marker) layers. They blend truly: multiply never brightens (white is
+ * invisible), add never darkens (black is invisible).
+ */
+export const MARKER_ALPHA = 0.6;
 
 // Files written by earlier versions may carry an alpha byte ("#rrggbbaa"); it is ignored.
 export const PAINT_RE = /^#([0-9a-f]{6})(?:[0-9a-f]{2})?(?:\/(normal|multiply|add|overlay))?$/;

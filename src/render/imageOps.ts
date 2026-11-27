@@ -85,7 +85,7 @@ export function estimateSkew(src: CanvasImageSource & { width: number; height: n
   return Math.abs(best) < 0.4 ? 0 : best;
 }
 
-export const MAX_WARP = 2400;
+export const MAX_WARP = 3200;
 
 /** Straightens the quad (0..1) of `src` into a rectangle (perspective correction, bilinear sampling). */
 export function warp(src: HTMLCanvasElement, quad: QuadPt[]): HTMLCanvasElement {
@@ -170,4 +170,46 @@ export function composePage(
   place(ctx, img, r, W, H);
   img.width = img.height = 0;
   return out;
+}
+
+/**
+ * Makes a photographed page look scanned: divides out the uneven lighting (a heavily blurred copy is the paper's
+ * brightness at each spot), so the paper turns white and the ink dark, colors kept. In place.
+ */
+export function enhanceDocument(c: HTMLCanvasElement): void {
+  const W = c.width;
+  const H = c.height;
+  if (W < 8 || H < 8) return;
+  // Paper brightness: shrink a lot (averaging the ink away), then blow back up smoothly.
+  const small = document.createElement('canvas');
+  small.width = Math.max(2, Math.round(W / 32));
+  small.height = Math.max(2, Math.round(H / 32));
+  const sctx = small.getContext('2d') as CanvasRenderingContext2D;
+  sctx.imageSmoothingEnabled = true;
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(c, 0, 0, small.width, small.height);
+  const bg = document.createElement('canvas');
+  bg.width = W;
+  bg.height = H;
+  const bctx = bg.getContext('2d') as CanvasRenderingContext2D;
+  bctx.imageSmoothingEnabled = true;
+  bctx.imageSmoothingQuality = 'high';
+  bctx.drawImage(small, 0, 0, W, H);
+  const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+  const img = ctx.getImageData(0, 0, W, H);
+  const b = bctx.getImageData(0, 0, W, H).data;
+  const p = img.data;
+  // A lookup per (pixel / paper) ratio: slightly lifted so paper clips to white, then a curve that deepens ink.
+  const curve = new Uint8ClampedArray(1025);
+  for (let i = 0; i <= 1024; i++) {
+    const n = Math.min(1, (i / 512) * 1.1);
+    curve[i] = Math.round(255 * n ** 1.8);
+  }
+  for (let i = 0; i < p.length; i += 4)
+    for (let ch = 0; ch < 3; ch++) {
+      const r = Math.min(1024, Math.round((p[i + ch] / Math.max(24, b[i + ch])) * 512));
+      p[i + ch] = curve[r];
+    }
+  ctx.putImageData(img, 0, 0);
+  small.width = small.height = bg.width = bg.height = 0;
 }

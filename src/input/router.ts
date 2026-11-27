@@ -56,6 +56,7 @@ export interface InputRouter {
   setTool(tool: Tool | null): void;
   /** Tool used while the pen eraser button / right mouse button is held, and for one-finger erasing. */
   setEraserTool(tool: Tool | null): void;
+  setLassoTool(tool: Tool | null): void;
   /** Finger tap with 1, 2 or 3 fingers at the given screen points. */
   onTap(fn: TapFn): () => void;
   /** Lets a single finger drive a tool when it lands at a screen point (page mode: dragging a page). */
@@ -199,6 +200,9 @@ export function createInputRouter(surface: HTMLElement, deps: InputRouterDeps): 
     },
     setEraserTool(t) {
       st.eraserTool = t;
+    },
+    setLassoTool(t) {
+      st.lassoTool = t;
     },
     onTap(fn) {
       c.tapFns.push(fn);

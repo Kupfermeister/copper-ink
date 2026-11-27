@@ -115,11 +115,6 @@ function execPerPage(s: SelectionState, label: string, rewrite: (it: StrokeItem)
   else if (cmds.length > 1) s.ctx.history.exec(new CompositeCommand(label, cmds));
 }
 
-export function commitMove(s: SelectionState): void {
-  const off = snappedOffset(s);
-  execPerPage(s, 'Move', (it) => transformStroke(it, off.x, off.y));
-}
-
 export function recolorSelection(s: SelectionState, color: string): void {
   execPerPage(s, 'Recolor', (it) => transformStroke(it, 0, 0, color));
 }

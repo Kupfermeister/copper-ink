@@ -7,6 +7,7 @@ import type { OverlayDraw } from './renderer/liveLayer.ts';
 import { inflateRect } from '../core/geometry.ts';
 import { pageRect } from '../core/layout.ts';
 import { blendOf } from '../core/paint.ts';
+import { themeOf } from '../core/theme.ts';
 import { PAPER_SHADOW_EXTENT } from './paper.ts';
 import { freeScratch } from './scene.ts';
 import { itemDirtyRect, pushDirty } from './renderer/dirty.ts';
@@ -189,9 +190,12 @@ export function createRenderer(
     if (doc.layout === 'canvas') c.fillRect(0, 0, bw, bh);
     else {
       vp.applyTo(c);
+      // Each page in its own paper color (a dark page never flashes white before its picture is there).
       for (let i = 0; i < doc.data.pages.length; i++) {
         const r = pageRect(doc, i);
-        if (r) c.fillRect(r.x, r.y, r.w, r.h);
+        if (!r) continue;
+        c.fillStyle = themeOf(doc.data.pages[i]).paper;
+        c.fillRect(r.x, r.y, r.w, r.h);
       }
       const view = vp.worldRect({ x: vp.x, y: vp.y, w: cssW / vp.zoom, h: cssH / vp.zoom });
       // A page the sharp tiles already cover completely needs no backup beneath.

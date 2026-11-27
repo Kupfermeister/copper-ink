@@ -101,6 +101,8 @@ export function buildOptionsMenu(ctx: ToolbarCtx, p: HTMLElement): void {
     }),
     section('Fingers'),
     toggle('One finger erases', s.fingerEraser, (v) => set({ fingerEraser: v })),
+    toggle('One finger selects', s.fingerLasso, (v) => set({ fingerLasso: v })),
+    el('div', 'pn-menu-hint', 'With the Lasso tool a finger always selects. A finger on a selection drags it; a tap beside it lets go.'),
     section('Palm rejection'),
     toggle('Block touches anywhere after writing', s.palmAnywhere, (v) => set({ palmAnywhere: v })),
     toggle('Undo palm drags', s.palmUndoDrag, (v) => set({ palmUndoDrag: v })),

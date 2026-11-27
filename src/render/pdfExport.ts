@@ -148,9 +148,9 @@ export function buildVectorPdf(
     }
     const add = layerOps(p, 'add');
     if (add) {
-      const shade = (1 - additiveDark).toFixed(3);
-      forms.push({ name: 'Shade', content: layerOps(p, 'add', `${shade} ${shade} ${shade}`) }, { name: 'Add', content: add });
-      content += 'q /Mul gs /Shade Do Q q /Scr gs /Add Do Q\n';
+      // Markers at MARKER_ALPHA (in the gs states); PDF has no additive blend, Screen never darkens either.
+      forms.push({ name: 'Add', content: add });
+      content += 'q /Scr gs /Add Do Q\n';
     }
     return {
       w: W * 0.75,

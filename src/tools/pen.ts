@@ -1,5 +1,9 @@
-// Ballpoint, feather, highlighter or fill pen. No pressure: width comes from the tool size and tip.
+// Ballpoint, glow pen, highlighter or fill pen. No pressure: width comes from the tool size and tip.
+// The glow pen draws three ordinary strokes at once (stored as such): a wide darker additive glow, the pen color,
+// and a bright core on top.
 import { AddItemsCommand } from '../core/commands/ink.ts';
+import { hexToHsv, hsvToHex } from '../core/color.ts';
+import { parsePaint } from '../core/paint.ts';
 import { LiveStroke } from '../core/ink/liveStroke.ts';
 import { locate, pageOrigin, pageRect } from '../core/layout.ts';
 import type { StrokeSpec } from '../core/paint.ts';
@@ -12,6 +16,23 @@ import { storedTip, turnedTip } from './pen/fitting.ts';
 import { StrokeInk } from './pen/strokeInk.ts';
 import type { InputPoint, Tool, ToolContext, ToolId } from './tool.ts';
 
+/** Default core color of the glow pen. */
+export const GLOW_INNER = '#ff4fd8';
+
+/** The glow pen's three strokes, bottom to top, for its tool color and core color. */
+export function glowSpecs(color: string, inner: string, width: number): StrokeSpec[] {
+  const hex = parsePaint(color).hex;
+  const hsv = hexToHsv(hex);
+  const dark = hsv ? hsvToHex({ ...hsv, v: hsv.v * 0.55 }) : hex;
+  const ball = (w: number) => storedTip({ shape: 'round', angle: 0, thin: w, follow: false });
+  const q = (w: number): number => Math.round(w * 16) / 16;
+  return [
+    { brush: 'pen', color: `${dark}/add`, width: q(width * 4), tip: ball(q(width * 4)) },
+    { brush: 'pen', color: hex, width: q(width * 2), tip: ball(q(width * 2)) },
+    { brush: 'pen', color: parsePaint(inner).hex, width, tip: ball(width) },
+  ];
+}
+
 export interface PenTool extends Tool {
   /** Last stored stroke and the origin of its page (debug panel). */
   lastStored(): { item: StrokeItem; origin: Point } | null;
@@ -20,23 +41,33 @@ export interface PenTool extends Tool {
 /**
  * Strokes stay live (StrokeInk) until they are stored, and are committed strictly in the order they were drawn.
  */
-export function createPenTool(ctx: ToolContext, id: ToolId, brush: BrushKind, label: string, icon: IconName): PenTool {
-  let current: StrokeInk | null = null;
-  const pending: StrokeInk[] = [];
+export function createPenTool(
+  ctx: ToolContext,
+  id: ToolId,
+  brush: BrushKind,
+  label: string,
+  icon: IconName,
+  glow = false,
+): PenTool {
+  /** The stroke being drawn: one ink, or the glow pen's three. */
+  let current: StrokeInk[] | null = null;
+  const pending: StrokeInk[][] = [];
   const tuning = (): StrokeTuning => ctx.settings().stroke;
 
   /** Commit finished strokes from the front of the queue; `force` ends morphs instead of waiting for them. */
   function drain(force: boolean): void {
     while (pending.length > 0) {
-      const ink = pending[0];
-      if (ink.state === 'drawing') break;
-      if (ink.state === 'morph') {
+      const group = pending[0];
+      if (group.some((ink) => ink.state === 'drawing')) break;
+      if (group.some((ink) => ink.state === 'morph')) {
         if (!force) break;
-        ink.complete();
+        for (const ink of group) if (ink.state === 'morph') ink.complete();
       }
       pending.shift();
-      if (ink.item && ctx.doc.getPage(ink.pageId)) ctx.history.exec(new AddItemsCommand(ink.pageId, [ink.item]));
-      ctx.renderer.removeLive(ink);
+      const pageId = group[0].pageId;
+      const items = group.flatMap((ink) => (ink.item ? [ink.item] : []));
+      if (items.length > 0 && ctx.doc.getPage(pageId)) ctx.history.exec(new AddItemsCommand(pageId, items));
+      for (const ink of group) ctx.renderer.removeLive(ink);
     }
   }
 
@@ -77,38 +108,45 @@ export function createPenTool(ctx: ToolContext, id: ToolId, brush: BrushKind, la
       const at = pts.length > 0 ? locate(ctx.doc, pts[0]) : null;
       if (!at) return;
       const ts = ctx.toolSettings(id);
-      const spec: StrokeSpec = {
-        brush,
-        color: resolvePaint(ts.color, themeOf(at.page)),
-        width: Math.round(ts.size * 16) / 16,
-        tip: storedTip(brush === 'fill' ? undefined : turnedTip(ts.tip, ctx.vp.turned)),
-      };
-      const ink = new StrokeInk(
-        new LiveStroke(tuning().minDistPx / ctx.vp.zoom),
-        spec,
-        at.page.id,
-        pageOrigin(ctx.doc, at.index),
-        pageRect(ctx.doc, at.index),
-        ctx.vp.zoom,
-        () => drain(false),
+      const color = resolvePaint(ts.color, themeOf(at.page));
+      const width = Math.round(ts.size * 16) / 16;
+      const specs: StrokeSpec[] = glow
+        ? glowSpecs(color, ts.inner ?? GLOW_INNER, width)
+        : [{ brush, color, width, tip: storedTip(brush === 'fill' ? undefined : turnedTip(ts.tip, ctx.vp.turned)) }];
+      const group = specs.map(
+        (spec) =>
+          new StrokeInk(
+            new LiveStroke(tuning().minDistPx / ctx.vp.zoom),
+            spec,
+            at.page.id,
+            pageOrigin(ctx.doc, at.index),
+            pageRect(ctx.doc, at.index),
+            ctx.vp.zoom,
+            () => drain(false),
+          ),
       );
-      current = ink;
-      pending.push(ink);
-      ctx.renderer.addLive(ink);
-      feed(ink, pts);
+      current = group;
+      pending.push(group);
+      for (const ink of group) {
+        ctx.renderer.addLive(ink);
+        feed(ink, pts);
+      }
     },
     move(pts) {
-      if (current) feed(current, pts);
+      if (current) for (const ink of current) feed(ink, pts);
     },
     up(pts) {
-      const ink = current;
-      if (!ink) return;
+      const group = current;
+      if (!group) return;
       current = null;
-      ink.live.add(pts.map((p) => ({ x: p.x - ink.origin.x, y: p.y - ink.origin.y })));
       const t0 = performance.now();
-      ink.finish(performance.now(), tuning());
+      for (const ink of group) {
+        ink.live.add(pts.map((p) => ({ x: p.x - ink.origin.x, y: p.y - ink.origin.y })));
+        ink.finish(performance.now(), tuning());
+      }
       if (ctx.debug.enabled) ctx.debug.sample('stroke.fitMs', performance.now() - t0);
-      report(ink, ink.live.n);
+      const top = group[group.length - 1];
+      report(top, top.live.n);
       ctx.renderer.requestFrame();
       drain(false);
     },
@@ -116,12 +154,12 @@ export function createPenTool(ctx: ToolContext, id: ToolId, brush: BrushKind, la
       drain(true);
     },
     cancel() {
-      const ink = current;
-      if (!ink) return;
+      const group = current;
+      if (!group) return;
       current = null;
-      const i = pending.indexOf(ink);
+      const i = pending.indexOf(group);
       if (i >= 0) pending.splice(i, 1);
-      ctx.renderer.removeLive(ink);
+      for (const ink of group) ctx.renderer.removeLive(ink);
       drain(false);
     },
     lastStored: () => (lastItem ? { item: lastItem, origin: lastOrigin } : null),

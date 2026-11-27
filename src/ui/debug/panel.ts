@@ -220,19 +220,6 @@ export function createDebugPanel(parent: HTMLElement, deps: DebugPanelDeps): Deb
   );
   slider(
     tuning,
-    'Additive darkening',
-    'Additive ink first darkens what is below it by this much, as if the paper were dark there. 0 = invisible on white paper.',
-    0,
-    0.6,
-    0.02,
-    () => settings().additiveDark,
-    (v) => {
-      updateSettings({ additiveDark: v });
-      renderer.invalidate();
-    },
-  );
-  slider(
-    tuning,
     'Page mode zoom',
     'Zooming out below this share of the fit-to-width zoom enters page mode.',
     0.1,

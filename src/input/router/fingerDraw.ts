@@ -14,13 +14,16 @@ export function fingersDraw(c: RouterCtx): boolean {
 /** Tool a single finger drives: the capture hook first, else the tool when fingers draw, else the finger eraser. */
 export function fingerTool(c: RouterCtx, at: Point): Tool | null {
   const st = c.st;
-  return st.fingerCapture
-    ? st.fingerCapture(at)
-    : fingersDraw(c)
-      ? st.tool
-      : c.settings().fingerEraser
-        ? st.eraserTool
-        : null;
+  const lasso = st.lassoTool;
+  // A finger on a lasso selection drags it (not in page mode or over objects, which capture fingers themselves).
+  if (lasso && (st.tool === lasso || !st.fingerCapture) && lasso.fingerCapture?.(at)) return lasso;
+  if (st.fingerCapture) {
+    const t = st.fingerCapture(at);
+    // With the lasso active, one finger draws a loop.
+    return t ?? (lasso && st.tool === lasso ? lasso : null);
+  }
+  const s = c.settings();
+  return fingersDraw(c) ? st.tool : s.fingerEraser ? st.eraserTool : s.fingerLasso ? lasso : null;
 }
 
 /**

@@ -30,6 +30,7 @@ export interface InputSettings {
   palmAnywhere: boolean;
   palmUndoDrag: boolean;
   palmTwoFingerScroll: boolean;
+  fingerLasso: boolean;
 }
 
 export const DEFAULT_FINGER_DRAWING: FingerDrawing = 'auto';
@@ -45,6 +46,7 @@ export const DEFAULT_PALM_SIZE_PX = 0;
 export const DEFAULT_PALM_ANYWHERE = true;
 export const DEFAULT_PALM_UNDO_DRAG = true;
 export const DEFAULT_PALM_TWO_FINGER_SCROLL = false;
+export const DEFAULT_FINGER_LASSO = false;
 
 /** Heading, finger dropdown, palm time slider, then the three palm switches. Palm size is automatic (debug panel). */
 export const inputSection: SettingsSection<keyof InputSettings> = {
