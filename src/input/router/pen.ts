@@ -3,7 +3,7 @@ import { LONG_PRESS_MOVE, LONG_PRESS_MS } from '../../core/constants.ts';
 import type { InputPoint, PointerInfo, PointerKind, Tool } from '../../tools/tool.ts';
 import { cancelPinchFrame, setInteracting, stopInertia } from './panZoom.ts';
 import { isQuickGesture, onPenLongPress } from './taps.ts';
-import { dist, gaugeMode, HIST, screenOf, TAP_DEFER_MS, type RouterCtx, type StrokeRec } from './state.ts';
+import { dist, gaugeMode, HIST, screenOf, TAP_DEFER_MS, UNDO_DRAG_ENDED_MS, type RouterCtx, type StrokeRec } from './state.ts';
 
 export function pointsOf(c: RouterCtx, e: PointerEvent, kind: PointerKind): InputPoint[] {
   const st = c.st;
@@ -50,7 +50,10 @@ export function beginStroke(c: RouterCtx, e: PointerEvent, kind: PointerKind, to
   st.hist = [];
   remember(c, pts);
   st.lastPenT = 0;
-  if (kind === 'pen') st.penDownT = e.timeStamp;
+  if (kind === 'pen') {
+    st.penDownT = e.timeStamp;
+    st.penSeen = true;
+  }
   const pos = screenOf(c, e);
   const s: StrokeRec = {
     id: e.pointerId,
@@ -130,7 +133,8 @@ export function strokeMove(c: RouterCtx, e: PointerEvent, s: StrokeRec): void {
 export function penTakesOver(c: RouterCtx, t: number): void {
   const st = c.st;
   let g = st.gesture;
-  if (!g && st.lastGesture && t - st.lastGesture.tEnd < TAP_DEFER_MS) g = st.lastGesture;
+  const recent = c.settings().palmUndoDrag ? UNDO_DRAG_ENDED_MS : TAP_DEFER_MS;
+  if (!g && st.lastGesture && t - st.lastGesture.tEnd < recent) g = st.lastGesture;
   cancelPinchFrame(c);
   if (st.tapTimer) {
     c.clock.clearTimeout(st.tapTimer);

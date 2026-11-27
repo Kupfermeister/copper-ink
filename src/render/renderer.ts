@@ -15,6 +15,7 @@ import { renderOverlay } from './renderer/debugOverlay.ts';
 import { context, layerCanvas } from './renderer/canvases.ts';
 import { createPatchLayer } from './renderer/patchLayer.ts';
 import { createTiles } from './renderer/tileSource.ts';
+import { createPageBase } from './renderer/pageBase.ts';
 
 export { context, layerCanvas } from './renderer/canvases.ts';
 export { TILE_POOL_MAX } from './renderer/tileSource.ts';
@@ -90,7 +91,7 @@ export function createRenderer(
     size: () => ({ bw, bh, cssW, cssH }),
     hidden: () => hidden,
     onLoad: (i) => onLoad(i),
-    covered: (r, now) => tiles.covered(r, now),
+    covered: (r) => tiles.covered(r),
     markDirty: (l, r) => markDirty(l, r),
   });
   const { patched } = patchLayer;
@@ -109,7 +110,8 @@ export function createRenderer(
         if (destroyed) return;
         const r = paperRect(i);
         if (r) tiles.invalidate(vp.viewRect(r));
-        else tiles.invalidate(undefined, true);
+        else tiles.invalidate();
+        base.invalidatePage(i);
         composeDirty = true;
         schedule();
       };
@@ -119,6 +121,7 @@ export function createRenderer(
   };
 
   const { tiles, pool } = createTiles({ doc, vp, settings, hidden: () => hidden, onLoad, scratch: tileScratch });
+  const base = createPageBase({ doc, vp, settings, hidden: () => hidden, onLoad });
 
   function markDirty(l: DirtyRect['l'], r: Rect | null | undefined): void {
     pushDirty(queue, l, r, MAX_RECTS);
@@ -129,6 +132,7 @@ export function createRenderer(
     if (r) {
       markDirty(it.kind === 'stroke' ? blendOf(it.color) : 'normal', r);
       tiles.invalidate(vp.viewRect(r));
+      base.invalidate(r);
       composeDirty = true;
     }
   }
@@ -146,10 +150,12 @@ export function createRenderer(
     } else if (c.type === 'paper' && paperRect(doc.pageIndex(c.pageId))) {
       const r = paperRect(doc.pageIndex(c.pageId)) as Rect;
       tiles.invalidate(vp.viewRect(r));
+      base.invalidate(r);
       composeDirty = true;
     } else {
       loadCbs.length = 0;
-      tiles.invalidate();
+      tiles.invalidate(undefined, true);
+      base.relayout();
       patchLayer.clear();
       composeDirty = true;
     }
@@ -176,7 +182,9 @@ export function createRenderer(
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 1;
     c.clearRect(0, 0, bw, bh);
-    // Plain white pages first: a part the tiles have not drawn yet shows white, never a black hole.
+    // Bottom up: plain white pages, the whole-page rasters, then the sharp tiles (older zoom levels beneath).
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
     c.fillStyle = '#fff';
     if (doc.layout === 'canvas') c.fillRect(0, 0, bw, bh);
     else {
@@ -185,15 +193,11 @@ export function createRenderer(
         const r = pageRect(doc, i);
         if (r) c.fillRect(r.x, r.y, r.w, r.h);
       }
+      base.draw(c);
       c.setTransform(1, 0, 0, 1, 0, 0);
     }
-    c.imageSmoothingEnabled = true;
-    c.imageSmoothingQuality = 'high';
-    for (const op of tiles.drawList(now)) {
-      c.globalAlpha = op.alpha;
-      c.drawImage(op.c, op.dx, op.dy, op.dw, op.dh);
-    }
-    c.globalAlpha = 1;
+    for (const op of tiles.drawList()) c.drawImage(op.c, op.dx, op.dy, op.dw, op.dh);
+    void now;
   }
 
   /** One more frame once the view has been quiet for IDLE_MS, so the tiles can prefetch. */
@@ -218,6 +222,7 @@ export function createRenderer(
     if (turnOf() !== turned) {
       turned = turnOf();
       tiles.reset();
+      base.relayout();
       patchLayer.clear();
     }
     const moved = vp.x !== rx || vp.y !== ry || vp.zoom !== rz;
@@ -240,12 +245,13 @@ export function createRenderer(
       // The patch layer is in the old view: redraw (in the new one) what the tiles do not cover yet.
       patchLayer.rebase(now);
     }
-    const budget = interacting ? 3 : lives.length > 0 ? 4 : 4;
+    const budget = interacting ? 4 : lives.length > 0 ? 3 : 8;
     const t0 = performance.now();
     tiles.work(t0 + budget);
     if (tiles.lastMade > 0) composeDirty = true;
+    if (base.work(interacting || lives.length > 0)) composeDirty = true;
     if (debug.enabled) debug.sample('render.full', performance.now() - t0);
-    if (composeDirty || tiles.needsFrames(now)) composeTiles(now);
+    if (composeDirty) composeTiles(now);
     if (queue.length > 0) {
       const t1 = performance.now();
       let n = 0;
@@ -258,13 +264,15 @@ export function createRenderer(
     if (patched.length > 0) patchLayer.retire(now);
     if (debug.enabled) {
       const st = tiles.stats();
-      debug.gauge('render.lowTiles', st.tiles);
+      debug.gauge('render.tiles', st.tiles);
       debug.gauge('render.tileMB', Math.round(st.bytes / 1048576));
-      debug.gauge('render.fading', st.fading);
+      debug.gauge('render.baseMB', Math.round(base.bytes() / 1048576));
+      debug.gauge('render.queued', st.queued);
     }
     if (overlayDirty || flashes.length > 0) drawOverlay(now);
     if (
-      tiles.needsFrames(performance.now()) ||
+      tiles.needsFrames() ||
+      (base.pending() && !interacting && lives.length === 0) ||
       patched.length > 0 ||
       queue.length > 0 ||
       lives.some((v) => v.animating()) ||
@@ -351,7 +359,8 @@ export function createRenderer(
       schedule();
     },
     invalidate(): void {
-      tiles.invalidate();
+      tiles.invalidate(undefined, true);
+      base.invalidate();
       patchLayer.clear();
       composeDirty = true;
       schedule();
@@ -361,6 +370,7 @@ export function createRenderer(
       if (raf) window.cancelAnimationFrame(raf);
       window.clearTimeout(idleTimer);
       tiles.destroy();
+      base.destroy();
       for (const c of pool) c.width = c.height = 0;
       pool.length = 0;
       unsubDoc();

@@ -80,12 +80,20 @@ Build under test: TealMango20 (0.6.0)
 ## Commands
 - [ ] "New handwritten note" (ribbon pencil / command / folder menu) -> Name modal; illegal characters become "-"; duplicates warn
 - [ ] "New handwritten canvas" -> a canvas layout note
-- [ ] "Toggle debug mode" -> notice "Pencil Notes debug mode on (reopen the note)"
+- [ ] "Toggle debug mode" -> notice "Copper Ink debug mode on"; an open note shows / hides the debug panel at once
 
 ## Other UI
 - [ ] Notes and tabs sheet: switch or close tabs, + New tab, browse folders, "New note here"
-- [ ] Options > Debug mode -> panel "Debug TealMango20" with stats updating, the Show and Try these sliders, and Palm rejection
+- [ ] Options is one big centered sheet (two columns on iPad); its Debug panel switch, the settings tab switch and the panel × always agree
 - [ ] Debug Copy report / Save report -> "Pencil Notes debug report.md" at the vault root
 - [ ] Reset toolbar -> tool presets return to their defaults
 - [ ] Dark page: dark paper, white default ink, swatch "Default ink" shows white
 - [ ] Lined paper 7 mm, grid and dots 5 mm; the pattern hides when zoomed far out
+
+## Rendering, taps, palm (v17)
+- [ ] Pan and fling through a long note: nothing on screen blanks out and comes back; the next and previous page are already drawn when they scroll in (scans included)
+- [ ] Pinch zoom in and out: the old picture stays (scaled) until the sharp one replaces it
+- [ ] One tap action (Options > Taps > One tap): fires at once when Double tap is Nothing, else after ~250 ms
+- [ ] Double / two-finger taps right after writing still work
+- [ ] Resting a palm, then writing: the page does not stay moved (Undo palm drags); "Scroll with two fingers only" stops one-finger scrolling after the Pencil is used
+- [ ] Notes tree (top right button): folders with .ink notes, current note highlighted, tap switches, + opens a new tab

@@ -41,6 +41,8 @@ export interface Gestures {
   doubleTap: GestureAction;
   twoFinger: GestureAction;
   threeFinger: GestureAction;
+  /** One-finger tap (v17). Waits for a possible second tap only when the double tap does something. */
+  oneTap: GestureAction;
 }
 
 export interface InputSettings {
@@ -52,6 +54,12 @@ export interface InputSettings {
   palmRejectionMs: number;
   /** Touches whose contact width/height exceeds this (CSS px) are palm. 0 = off. */
   palmSizePx: number;
+  /** v17: after the Pencil lifts, a new lone touch is held anywhere on screen, not only near the Pencil. */
+  palmAnywhere: boolean;
+  /** v17: when the Pencil lands, a page drag a palm started just before is undone, however far it went. */
+  palmUndoDrag: boolean;
+  /** v17: once the Pencil has been used, only two fingers scroll (one finger still taps). */
+  palmTwoFingerScroll: boolean;
 }
 
 /* ---------- Ink section ---------- */

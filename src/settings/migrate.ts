@@ -139,6 +139,10 @@ export function mergeSettings(loaded: unknown): Settings {
     }
     s.settingsVersion = 16;
   }
+  if (from < 17) {
+    // v17: one-finger tap action and the palm switches; their defaults come from the merge.
+    s.settingsVersion = 17;
+  }
   return s;
 }
 

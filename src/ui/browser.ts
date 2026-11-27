@@ -17,6 +17,14 @@ export interface BrowserListing {
   notes: BrowserEntry[];
 }
 
+/** A vault folder with the handwritten notes in it and below it (folders without any are left out). */
+export interface BrowserFolder {
+  name: string;
+  path: string;
+  folders: BrowserFolder[];
+  notes: BrowserEntry[];
+}
+
 /** What the browser sheet needs from the host: the open tabs and the vault's folders/notes. */
 export interface BrowserFiles {
   tabs(): BrowserTab[];
@@ -26,6 +34,10 @@ export interface BrowserFiles {
   list(folder: string): BrowserListing;
   open(path: string, newTab: boolean): void;
   newNote(folder: string): void;
+  /** The whole vault as a tree (for the corner browser). */
+  tree?(): BrowserFolder;
+  /** Path of the note open in this editor. */
+  current?: string;
 }
 
 /**

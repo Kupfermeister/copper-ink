@@ -16,6 +16,7 @@ import { createToolRegistry } from '../tools/registry.ts';
 import type { Tool } from '../tools/tool.ts';
 import { openBrowser, type BrowserFiles } from '../ui/browser.ts';
 import { createDebugPanel, type DebugPanel } from '../ui/debug/panel.ts';
+import { createNotesTree } from '../ui/tree.ts';
 import { createToolbar } from '../ui/toolbar/toolbar.ts';
 import { createUndoFx } from '../ui/undoFx.ts';
 import { createPageMode, type PageMode, type PageModeHost } from './pageMode.ts';
@@ -43,6 +44,8 @@ export interface EditorHost extends PageModeHost {
   files?: BrowserFiles & { folder: string };
   /** Follows an Obsidian link ([[Note]]). */
   openLink?(target: string): void;
+  /** Calls fn with every settings patch applied anywhere (settings tab, commands, other editors). */
+  onSettingsChange?(fn: (patch: Partial<Settings>) => void): () => void;
 }
 
 export interface EditorApi {
@@ -140,11 +143,12 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
           toolbar.refresh();
         },
         saveReport: saveDebugReport ? (text) => saveDebugReport.call(host, text) : undefined,
+        onClose: () => setDebug(false),
       });
     return panel;
   }
-  function setDebug(on: boolean): void {
-    updateSettings({ debug: on });
+  /** Shows or removes the panel to match debug mode (it may have been switched from the settings tab or a command). */
+  function showDebug(on: boolean): void {
     debug.setEnabled(on);
     if (on) {
       const p = debugPanel();
@@ -154,7 +158,14 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
       panel = null;
     }
   }
-  if (settings().debug) debugPanel();
+  function setDebug(on: boolean): void {
+    updateSettings({ debug: on });
+    showDebug(on);
+  }
+  if (settings().debug) showDebug(true);
+  const offSettings = host.onSettingsChange?.((patch) => {
+    if ('debug' in patch && !!panel !== settings().debug) showDebug(settings().debug);
+  });
 
   const flush = (): void => registry.active().flush?.();
   const undo = (at?: Point[] | null, double?: boolean): void => {
@@ -190,13 +201,6 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
     debug: {
       enabled: () => settings().debug,
       setEnabled: setDebug,
-      open: () => {
-        if (!settings().debug) setDebug(true);
-        else {
-          const p = debugPanel();
-          if (!p.open) p.toggle();
-        }
-      },
     },
     currentPageId,
     onColor: (c) => {
@@ -210,6 +214,7 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
       objects.addImage(root, currentPageId()).catch((e) => debug.error('Adding the image failed', e));
     },
   });
+  const offTree = files ? createNotesTree(toolbar.corner, root, files) : null;
   objects.onChanged = () => toolbar.refresh();
   objects.switchTo = (id) => registry.setActive(id);
   const fx = createUndoFx({ layer: root, root, doc, history, vp, react: (k, ok) => toolbar.react(k, ok) });
@@ -355,6 +360,8 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
       ro.disconnect();
       router.destroy();
       fx.destroy();
+      offSettings?.();
+      offTree?.();
       panel?.destroy();
       toolbar.destroy();
       renderer.destroy();

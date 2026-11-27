@@ -9,9 +9,31 @@ const ref = loadReference();
 const refMerge = ref.mergeSettings as unknown as (x: unknown) => unknown;
 const fixture = (f: string) => JSON.parse(fs.readFileSync(`tests/fixtures/${f}`, 'utf8')) as unknown;
 
+/** v17 additions: gestures.oneTap and three palm switches appended at the end; settingsVersion 16 -> 17. */
+const V17_KEYS = ['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll'] as const;
+function asV16(x: unknown): string {
+  const s = structuredClone(x) as Record<string, unknown> & { gestures: Record<string, unknown> };
+  for (const k of V17_KEYS) delete s[k];
+  delete s.gestures.oneTap;
+  if (s.settingsVersion === 17) s.settingsVersion = 16;
+  return JSON.stringify(s);
+}
+
 describe('settings parity with v0.6.0', () => {
-  it('has the same defaults in the same key order', () => {
-    expect(JSON.stringify(DEFAULT_SETTINGS)).toBe(JSON.stringify(ref.DEFAULT_SETTINGS));
+  it('has the same defaults in the same key order, plus the v17 keys at the end', () => {
+    expect(asV16(DEFAULT_SETTINGS)).toBe(JSON.stringify(ref.DEFAULT_SETTINGS));
+    expect(Object.keys(DEFAULT_SETTINGS).slice(-3)).toEqual([...V17_KEYS]);
+    expect(Object.keys(DEFAULT_SETTINGS.gestures).at(-1)).toBe('oneTap');
+    expect(DEFAULT_SETTINGS.settingsVersion).toBe(17);
+  });
+
+  it('v17 migration keeps saved palm values and fills in the new defaults', () => {
+    const s = mergeSettings({ ...(fixture('settings-v0.6.json') as object), palmRejectionMs: 650 });
+    expect(s.settingsVersion).toBe(17);
+    expect(s.palmRejectionMs).toBe(650);
+    expect(s.gestures.oneTap).toBe('none');
+    expect([s.palmAnywhere, s.palmUndoDrag, s.palmTwoFingerScroll]).toEqual([true, true, false]);
+    expect(mergeSettings({ ...s, palmTwoFingerScroll: true }).palmTwoFingerScroll).toBe(true);
   });
 
   const inputs: [string, () => unknown][] = [
@@ -23,7 +45,7 @@ describe('settings parity with v0.6.0', () => {
   ];
   for (const [name, make] of inputs) {
     it(`migrates ${name} the same way`, () => {
-      expect(JSON.stringify(mergeSettings(make()))).toBe(JSON.stringify(refMerge(make())));
+      expect(asV16(mergeSettings(make()))).toBe(JSON.stringify(refMerge(make())));
     });
   }
 });

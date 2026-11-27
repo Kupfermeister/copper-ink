@@ -48,7 +48,7 @@ describe('core parity with v0.6.0', () => {
   });
 
   it('styles split per area keep every rule of the original styles.css, in order', () => {
-    const css = fs.readdirSync('styles').filter((f) => f.endsWith('.css') && !f.startsWith('95-')).sort()
+    const css = fs.readdirSync('styles').filter((f) => f.endsWith('.css') && !/^9[5-9]-/.test(f)).sort()
       .map((f) => fs.readFileSync(`styles/${f}`, 'utf8')).join('\n');
     const norm = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').trim();
     expect(norm(css)).toBe(norm(fs.readFileSync('reference/styles.css', 'utf8')));

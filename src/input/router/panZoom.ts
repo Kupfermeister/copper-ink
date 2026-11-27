@@ -120,6 +120,8 @@ export function navMove(c: RouterCtx, touch: TouchRec, prev: { x: number; y: num
     const pts = livePoints(c);
     if (pts.length === 1) {
       if (dist(touch.cur, touch.base) <= PAN_SLOP) return;
+      // Two-finger scrolling only, once the pen is in use: one finger stays a (possible) tap.
+      if (st.penSeen && c.settings().palmTwoFingerScroll) return;
     } else {
       const cen = centroid(pts);
       const spread = meanSpread(pts, cen);

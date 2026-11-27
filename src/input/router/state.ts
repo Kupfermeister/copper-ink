@@ -17,8 +17,12 @@ export const PALM_PARTNER_MAX_MS = 600;
 /** A held home-bar touch closer than this to where it landed keeps waiting while its partner pans. */
 export const HOMEBAR_PARTNER_MOVE = 30;
 export const PALM_PARTNER_MAX_DIST = 400;
-/** Multi-finger taps fire after this delay (cancelled by a pen down meanwhile). */
-export const TAP_DEFER_MS = 150;
+/** Multi-finger taps (and taps of held touches) fire after this delay (cancelled by a pen down meanwhile). */
+export const TAP_DEFER_MS = 60;
+/** palmUndoDrag: a pan still under way is undone by a pen down if it began this recently. */
+export const UNDO_DRAG_ACTIVE_MS = 3e3;
+/** palmUndoDrag: a pan that already ended is undone by a pen down this soon after. */
+export const UNDO_DRAG_ENDED_MS = 400;
 export const ROLLBACK_ACTIVE_PAN_MS = 1e3;
 export const ROLLBACK_ZOOM_TOL = 0.1;
 export const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -116,6 +120,8 @@ export interface RouterState {
   gestureScale: number;
   pinchRaf: number;
   pinchDirty: boolean;
+  /** The pen has been used in this editor (palmTwoFingerScroll applies from then on). */
+  penSeen: boolean;
 }
 
 export function createRouterState(rect: DOMRect): RouterState {
@@ -149,6 +155,7 @@ export function createRouterState(rect: DOMRect): RouterState {
     gestureScale: 1,
     pinchRaf: 0,
     pinchDirty: false,
+    penSeen: false,
   };
 }
 

@@ -24,8 +24,8 @@ export interface ToolbarDeps {
   onRedo: () => void;
   /** Turns the page a quarter turn. */
   setOrientation: (o: Orientation) => void;
-  /** Debug mode on/off (switching it on opens the debug panel); open() shows the panel, switching debug on if needed. */
-  debug: { enabled: () => boolean; setEnabled: (on: boolean) => void; open: () => void };
+  /** Debug mode and its panel, on or off together. */
+  debug: { enabled: () => boolean; setEnabled: (on: boolean) => void };
   /** Page the page-menu acts on (page at the viewport center). */
   currentPageId: () => string;
   /** A color was picked (lets the lasso recolor its selection). */
@@ -42,6 +42,8 @@ export interface Toolbar {
   readonly el: HTMLElement;
   /** Where page mode puts its actions. */
   readonly pageSlot: HTMLElement;
+  /** The top right corner (right of the toolbar), for the notes tree. */
+  readonly corner: HTMLElement;
   /** Call before page mode changes: remembers where everything is, for morph(). */
   beforeMorph(): void;
   /** Page mode went on or off: the pill resizes while buttons slide, leave and arrive one after the other. */
@@ -103,7 +105,8 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
   const sizeG = el('div', 'pn-group');
   subScroll.append(swatchG, el('div', 'pn-sep pn-sub-sep'), sizeG);
   sub.append(subScroll);
-  bar.append(back, main, el('div', 'pn-topbar-spacer'), sub);
+  const corner = el('div', 'pn-topbar-spacer pn-topbar-corner');
+  bar.append(back, main, corner, sub);
   root.append(bar);
   for (const tool of registry.list()) {
     const b = button('pn-tool', tool.label, tool.icon, () => {
@@ -187,6 +190,8 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
   /** Below the anchor, or above it when there is clearly more room there. Positions are in the editor's own space. */
   function place(): void {
     if (!pop || !popAnchor) return;
+    // The Options sheet is centered by its CSS.
+    if (popKey === 'options') return;
     const r = toLocalRect(popAnchor.getBoundingClientRect(), root.getBoundingClientRect(), 'portrait');
     const w = pop.offsetWidth;
     const H = root.clientHeight;
@@ -306,6 +311,7 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
   return {
     el: bar,
     pageSlot,
+    corner,
     beforeMorph: morph.beforeMorph,
     morph: morph.morph,
     refresh,

@@ -41,7 +41,7 @@ export const debugSection: SettingsSection<keyof DebugSettings> = {
       kind: 'toggle',
       key: 'debug',
       name: 'Debug mode',
-      desc: 'Adds a debug panel to the writing toolbar (reopen the note).',
+      desc: 'Shows the debug panel in the editor. Same switch as Options → Debug panel; closing the panel turns it off.',
     },
   ],
 };

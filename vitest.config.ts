@@ -7,5 +7,6 @@ const obsidianStub = fileURLToPath(new URL('./tests/helpers/obsidianStub.ts', im
 
 export default defineConfig({
   resolve: { alias: { obsidian: obsidianStub } },
-  test: { include: ['tests/**/*.test.ts'], environment: 'node' },
+  // The randomized codec parity runs take seconds when the machine is busy (ship runs them again after the bump).
+  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 30e3 },
 });

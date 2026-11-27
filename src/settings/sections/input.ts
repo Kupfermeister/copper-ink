@@ -14,6 +14,7 @@ export interface GestureSettings {
   doubleTap: GestureAction;
   twoFinger: GestureAction;
   threeFinger: GestureAction;
+  oneTap: GestureAction;
 }
 
 export interface InputSettings {
@@ -26,15 +27,26 @@ export interface InputSettings {
   palmRejectionMs: number;
   /** Touches whose contact size exceeds this (CSS px) are palm. 0 = automatic. */
   palmSizePx: number;
+  palmAnywhere: boolean;
+  palmUndoDrag: boolean;
+  palmTwoFingerScroll: boolean;
 }
 
 export const DEFAULT_FINGER_DRAWING: FingerDrawing = 'auto';
-export const DEFAULT_GESTURES: GestureSettings = { doubleTap: 'eraserOnce', twoFinger: 'undo', threeFinger: 'redo' };
+export const DEFAULT_GESTURES: GestureSettings = {
+  doubleTap: 'eraserOnce',
+  twoFinger: 'undo',
+  threeFinger: 'redo',
+  oneTap: 'none',
+};
 export const DEFAULT_FINGER_ERASER = false;
 export const DEFAULT_PALM_REJECTION_MS = 400;
 export const DEFAULT_PALM_SIZE_PX = 0;
+export const DEFAULT_PALM_ANYWHERE = true;
+export const DEFAULT_PALM_UNDO_DRAG = true;
+export const DEFAULT_PALM_TWO_FINGER_SCROLL = false;
 
-/** In the bundle's tab order: heading, finger dropdown, palm time slider, palm size slider. */
+/** Heading, finger dropdown, palm time slider, then the three palm switches. Palm size is automatic (debug panel). */
 export const inputSection: SettingsSection<keyof InputSettings> = {
   id: 'input',
   heading: 'Input',
@@ -56,13 +68,22 @@ export const inputSection: SettingsSection<keyof InputSettings> = {
       step: 25,
     },
     {
-      kind: 'slider',
-      key: 'palmSizePx',
-      name: 'Palm size',
-      desc: 'Ignore touches larger than this (px). 0 = automatic (64 px, only when the device reports contact size), 120 = off. Check the debug panel for your values.',
-      min: 0,
-      max: 120,
-      step: 2,
+      kind: 'toggle',
+      key: 'palmAnywhere',
+      name: 'Block touches anywhere after writing',
+      desc: 'For the palm rejection time after the Pencil lifts, a single new touch anywhere waits instead of moving the page. Off: only near the Pencil.',
+    },
+    {
+      kind: 'toggle',
+      key: 'palmUndoDrag',
+      name: 'Undo palm drags',
+      desc: 'When the Pencil lands, a page drag that started just before (a resting palm) is undone, however far it went.',
+    },
+    {
+      kind: 'toggle',
+      key: 'palmTwoFingerScroll',
+      name: 'Scroll with two fingers only',
+      desc: 'Once the Pencil has been used, one finger never moves the page (it still taps). The strongest palm rejection.',
     },
   ],
 };

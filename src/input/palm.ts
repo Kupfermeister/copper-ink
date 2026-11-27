@@ -45,6 +45,8 @@ export interface TouchContext {
   /** Number of touches currently held as palms. */
   palms: number;
   hover: TimedPos | null | undefined;
+  /** After the pen lifts, hold a lone touch anywhere on screen, not only near where the pen lifted. */
+  anywhere?: boolean;
 }
 
 export function classifyTouch(c: TouchContext): TouchVerdict {
@@ -58,7 +60,7 @@ export function classifyTouch(c: TouchContext): TouchVerdict {
         ? ACCEPT
         : palm
           ? { action: 'ignore', why: 'size' }
-          : c.penUp && c.t - c.penUp.t < c.palmRejectionMs && distance(c.client, c.penUp.pos) < PALM_AFTER_RADIUS
+          : c.penUp && c.t - c.penUp.t < c.palmRejectionMs && (c.anywhere || distance(c.client, c.penUp.pos) < PALM_AFTER_RADIUS)
             ? { action: 'hold', why: 'afterPen' }
             : c.palms > 0
               ? { action: 'hold', why: 'palmNear' }

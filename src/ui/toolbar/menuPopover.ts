@@ -51,35 +51,38 @@ export function armedItem(
 
 export const section = (title: string): HTMLElement => el('div', 'pn-menu-label pn-menu-title', title);
 
-/** The Options popover: debug entry, notes browser, page orientation and finger gestures. */
+/** Palm time choices (ms) offered in the Options sheet; the settings tab has the free slider. */
+const PALM_TIMES: [string, string][] = [
+  ['200', 'Short'],
+  ['400', 'Normal'],
+  ['700', 'Long'],
+  ['1000', 'Longest'],
+];
+
+/** The Options sheet (big, centered): debug, notes, pages, taps, fingers and palm rejection, in two columns. */
 export function buildOptionsMenu(ctx: ToolbarCtx, p: HTMLElement): void {
   const { deps, closePopover } = ctx;
   const s = deps.settings();
   const set = deps.updateSettings;
   p.classList.add('pn-options');
-  // The row opens the debug panel (switching debug on if needed), the switch only turns it on/off.
+  const cols = el('div', 'pn-opt-cols');
+  const left = el('div', 'pn-opt-col');
+  const right = el('div', 'pn-opt-col');
+  cols.append(left, right);
+
+  // One switch: debug mode and its panel are on or off together (the panel's close button turns it off too).
   const dbg = el('div', 'pn-debug-entry');
-  const open = el('button', 'pn-debug-open');
-  open.type = 'button';
   const tag = el('span', 'pn-version-tag', VERSION_TAG);
   tag.style.color = VERSION_INFO.css;
-  open.append(icon('bug', 18), el('span', '', 'Debug'), tag);
-  open.addEventListener('click', () => {
-    closePopover();
-    deps.debug.open();
-  });
-  const sw = toggle('', deps.debug.enabled(), (on) => {
+  const sw = toggle('Debug panel', deps.debug.enabled(), (on) => {
     closePopover();
     deps.debug.setEnabled(on);
   });
-  sw.classList.add('pn-switch-only');
-  sw.setAttribute('aria-label', 'Debug mode');
-  dbg.append(open, sw);
-  const gesture = (label: string, key: keyof Gestures): HTMLElement =>
-    choice(label, s.gestures[key], (v) => set({ gestures: { ...deps.settings().gestures, [key]: v } }));
-  p.append(dbg);
-  if (deps.openFiles) p.append(menuItem(closePopover, 'page', 'Notes and tabs', () => deps.openFiles?.()));
-  p.append(
+  sw.prepend(icon('bug', 18));
+  dbg.append(sw, tag);
+  left.append(dbg);
+  if (deps.openFiles) left.append(menuItem(closePopover, 'page', 'Notes and tabs', () => deps.openFiles?.()));
+  left.append(
     section('Pages'),
     segmented<Orientation>(
       [
@@ -93,13 +96,35 @@ export function buildOptionsMenu(ctx: ToolbarCtx, p: HTMLElement): void {
     el('div', 'pn-menu-hint', 'Wide shows every page turned 90° to the left or right, to write on it in landscape. Nothing else turns.'),
     section('Fingers'),
     toggle('One finger erases', s.fingerEraser, (v) => set({ fingerEraser: v })),
+    section('Palm rejection'),
+    toggle('Block touches anywhere after writing', s.palmAnywhere, (v) => set({ palmAnywhere: v })),
+    toggle('Undo palm drags', s.palmUndoDrag, (v) => set({ palmUndoDrag: v })),
+    toggle('Scroll with two fingers only', s.palmTwoFingerScroll, (v) => set({ palmTwoFingerScroll: v })),
+    el('div', 'pn-menu-label', 'Wait after the Pencil lifts'),
+    segmented<string>(
+      PALM_TIMES,
+      String(PALM_TIMES.map(([v]) => Number(v)).reduce((a, b) => (Math.abs(b - s.palmRejectionMs) < Math.abs(a - s.palmRejectionMs) ? b : a))),
+      (v) => set({ palmRejectionMs: Number(v) }),
+    ),
+    el(
+      'div',
+      'pn-menu-hint',
+      'A touch that lands while you write waits instead of moving the page. Pinch is never blocked. Two fingers only is the strongest setting.',
+    ),
+  );
+  const gesture = (label: string, key: keyof Gestures): HTMLElement =>
+    choice(label, s.gestures[key] ?? 'none', (v) => set({ gestures: { ...deps.settings().gestures, [key]: v } }));
+  right.append(
+    section('Taps'),
+    gesture('One tap', 'oneTap'),
     gesture('Double tap', 'doubleTap'),
     gesture('Two-finger tap', 'twoFinger'),
     gesture('Three-finger tap', 'threeFinger'),
     el(
       'div',
       'pn-menu-hint',
-      'Two fingers always scroll and zoom. "Eraser" and "Lasso" switch to that tool until the same tap switches back. "Eraser, 1 stroke" switches back by itself after one stroke.',
+      '"Eraser" and "Lasso" switch to that tool until the same tap switches back. "Eraser, 1 stroke" switches back by itself after one stroke. One tap waits for a possible second tap only when Double tap does something.',
     ),
   );
+  p.append(cols);
 }

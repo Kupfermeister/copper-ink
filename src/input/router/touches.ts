@@ -1,6 +1,6 @@
 // Touch pointers: classification (palm / held / live), held-touch promotion, palm partners and
 // reconciliation of ghost pointers against the TouchEvent touch list.
-import { TAP_FINGER_SPREAD_MS, TAP_MAX_MOVE, PAN_SLOP } from '../../core/constants.ts';
+import { TAP_FINGER_SPREAD_MS, TAP_MAX_MOVE, TAP_MAX_MS, PAN_SLOP } from '../../core/constants.ts';
 import type { Point } from '../../core/types.ts';
 import { classifyTouch, contactSize, homebarVerdict, isPalmSize, palmThreshold } from '../palm.ts';
 import { centroid } from '../pinch.ts';
@@ -25,7 +25,7 @@ import {
   type TouchRec,
   type TouchState,
 } from './state.ts';
-import { endGesture } from './taps.ts';
+import { deferTap, endGesture } from './taps.ts';
 
 function countRejected(c: RouterCtx, why: string | null): void {
   if (c.debug.enabled) {
@@ -173,6 +173,7 @@ export function onTouchDown(c: RouterCtx, e: PointerEvent): void {
     penUp: st.penUp,
     palmRejectionMs: set.palmRejectionMs,
     palmSizePx: set.palmSizePx,
+    anywhere: set.palmAnywhere,
   });
   const rec: TouchRec = {
     id: e.pointerId,
@@ -285,6 +286,18 @@ export function onTouchUp(c: RouterCtx, e: PointerEvent, cancelled: boolean): vo
   if (touch.state === 'live') {
     touch.cur = screenOf(c, e);
     dropLive(c, touch, cancelled, t);
+  } else if (
+    touch.state === 'held' &&
+    touch.why !== 'homebar' &&
+    !cancelled &&
+    c.touches.size === 0 &&
+    !c.st.stroke &&
+    t - touch.t0 <= TAP_MAX_MS &&
+    dist(screenOf(c, e), touch.down) <= TAP_MAX_MOVE
+  ) {
+    // A quick still touch held as a possible palm was a tap after all (unless the pen lands right after).
+    if (c.debug.enabled) c.debug.count('tap.held');
+    deferTap(c, 1, [touch.down]);
   } else if ((touch.state === 'palm' || (touch.state === 'ignored' && touch.why === 'pen')) && palmCount(c) === 0)
     for (const r of c.touches.values()) {
       if (r.state === 'held' && r.why === 'palmNear') acceptTouch(c, r, t);

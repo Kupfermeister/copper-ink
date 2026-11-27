@@ -49,7 +49,7 @@ export default class CopperInkPlugin extends Plugin {
       name: 'Toggle debug mode',
       callback: () => {
         this.updateSettings({ debug: !this.settings.debug });
-        new Notice(`Copper Ink debug mode ${this.settings.debug ? 'on' : 'off'} (reopen the note)`);
+        new Notice(`Copper Ink debug mode ${this.settings.debug ? 'on' : 'off'}`);
       },
     });
     this.registerEvent(
@@ -80,9 +80,17 @@ export default class CopperInkPlugin extends Plugin {
   }
 
   /** Applies a patch at once; persists it debounced (500 ms). */
+  private settingsFns = new Set<(patch: Partial<Settings>) => void>();
+
+  onSettingsChange(fn: (patch: Partial<Settings>) => void): () => void {
+    this.settingsFns.add(fn);
+    return () => this.settingsFns.delete(fn);
+  }
+
   updateSettings(patch: Partial<Settings>): void {
     this.settings = { ...this.settings, ...patch };
     if ('debug' in patch) this.debug.setEnabled(this.settings.debug);
+    for (const fn of [...this.settingsFns]) fn(patch);
     if (this.saveTimer) window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => {
       this.saveTimer = 0;

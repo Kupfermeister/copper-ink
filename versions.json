@@ -206,6 +206,15 @@
       "semver": "0.6.4",
       "date": "2026-11-22",
       "summary": "No low-res render snapshots: only sharp tiles are drawn, unrendered parts of pages show plain white"
+    },
+    {
+      "index": 25,
+      "name": "OrangeCoconut25",
+      "color": "Orange",
+      "fruit": "Coconut",
+      "semver": "0.6.5",
+      "date": "2026-11-27",
+      "summary": "New renderer (nothing blinks away, current + neighbour pages always drawn), faster taps + one-tap action, palm rejection revamp with 3 switches, big Options sheet with synced debug switch, notes tree top right"
     }
   ]
 }

@@ -113,6 +113,28 @@ async function openNote(Ctor: PluginCtor, text: string) {
   return { snap, savedNote, settingsAfter: b.app.pluginData, notices: [...Notice.shown] };
 }
 
+/**
+ * Editor DOM changes made on purpose since v0.6.0: the debug panel opens with debug mode (so its stats fill in), its
+ * palm time slider moved to the settings only, and the top right corner holds the notes tree.
+ */
+const INTENDED = [
+  /pre\.pn-debug-stats text: /,
+  /details\.pn-debug-tuning\[1\]\/div\.pn-debug-controls\[[23]\]: (label\.pn-debug-row|div\.pn-debug-hint) -> \(none\)/,
+  /div\.pn-topbar\[2\]: div\.pn-topbar-spacer -> div\.pn-topbar-corner\.pn-topbar-spacer/,
+];
+
+/** Saved settings as v0.6.0 would write them: without the v17 keys (oneTap, palm switches), version 16. */
+function withoutV17(x: unknown): unknown {
+  if (Array.isArray(x)) return x.map(withoutV17);
+  if (typeof x !== 'object' || x === null) return x;
+  const o: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(x)) {
+    if (['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'oneTap'].includes(k)) continue;
+    o[k] = k === 'settingsVersion' && v === 17 ? 16 : withoutV17(v);
+  }
+  return o;
+}
+
 describe('ink view DOM parity', () => {
   it.each([
     ['pages', encodeDoc(newDocData('pages', 'lined'))],
@@ -129,10 +151,10 @@ describe('ink view DOM parity', () => {
     expect(ref.snap.versionLabels).toBe(0);
     expect(diffTrees(ref.snap.preview, neu.snap.preview)).toEqual([]);
     expect(neu.snap.editor.length).toBe(ref.snap.editor.length);
-    ref.snap.editor.forEach((t, i) => expect(diffTrees(t, neu.snap.editor[i])).toEqual([]));
+    ref.snap.editor.forEach((t, i) => expect(diffTrees(t, neu.snap.editor[i]).filter((d) => !INTENDED.some((re) => re.test(d)))).toEqual([]));
     // Closing the leaf leaves the same note bytes and remembered view state.
     expect(neu.savedNote).toBe(ref.savedNote);
-    expect(neu.settingsAfter).toEqual(ref.settingsAfter);
+    expect(withoutV17(neu.settingsAfter)).toEqual(ref.settingsAfter);
   });
 });
 
@@ -173,7 +195,15 @@ describe('settings tab parity', () => {
     expect(n.header.length).toBe(1);
     expect(n.header[0]).toContain('Copper Ink');
     expect(n.header[0]).toContain(VERSION_TAG);
-    expect(n.rows).toEqual(r.rows);
+    // v17: the palm size slider (now automatic, tuned in the debug panel) gave way to three palm switches.
+    const NEW_ROWS = ['Block touches anywhere after writing', 'Undo palm drags', 'Scroll with two fingers only'];
+    const name = (row: unknown): string => (row as { name: string }).name;
+    expect(n.rows.filter((row) => NEW_ROWS.includes(name(row))).map(name)).toEqual(NEW_ROWS);
+    const DEBUG_DESC = 'Shows the debug panel in the editor. Same switch as Options → Debug panel; closing the panel turns it off.';
+    const old = (row: unknown): unknown =>
+      name(row) === 'Debug mode' ? { ...(row as object), desc: 'Adds a debug panel to the writing toolbar (reopen the note).' } : row;
+    expect(n.rows.some((row) => (row as { desc: string }).desc === DEBUG_DESC)).toBe(true);
+    expect(n.rows.filter((row) => !NEW_ROWS.includes(name(row))).map(old)).toEqual(r.rows.filter((row) => name(row) !== 'Palm size'));
     const headings = (x: typeof r) => x.rows.filter((row) => (row as { heading: boolean }).heading);
     expect(headings(n).length).toBeGreaterThanOrEqual(3);
     shutdown(ref);

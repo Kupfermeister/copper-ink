@@ -7,7 +7,7 @@ import type { Toolbar } from '../../ui/toolbar/toolbar.ts';
 import type { UndoFx } from '../../ui/undoFx.ts';
 
 /** A second tap this soon and this close (screen px) makes a double tap. */
-export const DOUBLE_TAP_MS = 280;
+export const DOUBLE_TAP_MS = 250;
 export const DOUBLE_TAP_DIST = 60;
 
 /** true: the next stroke erases, then the previous tool returns; 'erasing': that stroke is under way. */
@@ -71,13 +71,35 @@ export function createGestures(deps: GestureDeps): Gestures {
     }
   }
 
+  let oneTapTimer = 0;
   function singleTap(at: Point): void {
+    const g = deps.settings().gestures;
+    const oneTap = g.oneTap ?? 'none';
     const now = performance.now();
     const last = state.lastTap;
     if (last && now - last.t <= DOUBLE_TAP_MS && Math.hypot(at.x - last.at.x, at.y - last.at.y) <= DOUBLE_TAP_DIST) {
       state.lastTap = null;
-      run(deps.settings().gestures.doubleTap, [at], true);
-    } else state.lastTap = { at, t: now };
+      window.clearTimeout(oneTapTimer);
+      oneTapTimer = 0;
+      run(g.doubleTap, [at], true);
+      return;
+    }
+    state.lastTap = { at, t: now };
+    if (oneTap === 'none') return;
+    // Without a double tap action the one tap fires at once; otherwise it waits to see whether a second tap comes.
+    if (g.doubleTap === 'none') {
+      state.lastTap = null;
+      run(oneTap, [at]);
+      return;
+    }
+    window.clearTimeout(oneTapTimer);
+    oneTapTimer = window.setTimeout(() => {
+      oneTapTimer = 0;
+      if (state.lastTap && state.lastTap.t === now) {
+        state.lastTap = null;
+        run(oneTap, [at]);
+      }
+    }, DOUBLE_TAP_MS);
   }
 
   return { state, toggleTool, run, singleTap };

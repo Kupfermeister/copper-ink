@@ -21,6 +21,8 @@ export interface DebugPanelDeps {
   tools?: () => unknown;
   resetToolbar: () => void;
   saveReport?: (text: string) => Promise<string>;
+  /** The close button: turns debug mode off (without it the button only hides the panel). */
+  onClose?: () => void;
 }
 
 export interface DebugPanel {
@@ -260,17 +262,6 @@ export function createDebugPanel(parent: HTMLElement, deps: DebugPanelDeps): Deb
     (v) => updateSettings({ palmSizePx: v }),
     'px',
   );
-  slider(
-    palm,
-    'Palm time',
-    'A lone touch starting this soon after the pen lifts, within 250 px of where it lifted, is the hand lifting off.',
-    0,
-    1e3,
-    25,
-    () => settings().palmRejectionMs,
-    (v) => updateSettings({ palmRejectionMs: v }),
-    'ms',
-  );
   action('Copy report', () => {
     navigator.clipboard
       .writeText(debug.report())
@@ -342,7 +333,8 @@ export function createDebugPanel(parent: HTMLElement, deps: DebugPanelDeps): Deb
     renderer.requestOverlay();
   }
 
-  close.addEventListener('click', toggle);
+  // Closing the panel turns debug mode off, so the Options switch and the panel always agree.
+  close.addEventListener('click', () => (deps.onClose ? deps.onClose() : toggle()));
   return {
     get open() {
       return open;

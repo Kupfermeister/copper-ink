@@ -4,13 +4,13 @@ import type { Settings } from '../../settings/types.ts';
 import type { createViewport } from '../viewport.ts';
 import type { Scratch, SceneMatrix } from '../scene.ts';
 import { drawScene, hasContent } from '../scene.ts';
-import { TileCache } from '../tiles/cache.ts';
+import { TileGrid } from '../tiles/grid.ts';
 import { context } from './canvases.ts';
 
 type Viewport = ReturnType<typeof createViewport>;
 
 /** Freed tile canvases kept for reuse. */
-export const TILE_POOL_MAX = 12;
+export const TILE_POOL_MAX = 24;
 
 export interface TileHost {
   doc: InkDoc;
@@ -21,14 +21,14 @@ export interface TileHost {
   scratch: Scratch;
 }
 
-export function createTiles(h: TileHost): { tiles: TileCache<HTMLCanvasElement>; pool: HTMLCanvasElement[] } {
+export function createTiles(h: TileHost): { tiles: TileGrid<HTMLCanvasElement>; pool: HTMLCanvasElement[] } {
   const { doc, vp } = h;
   function tileMatrix(r: Rect, s: number): SceneMatrix {
     return vp.matrix(r.x, r.y, s);
   }
 
   const pool: HTMLCanvasElement[] = [];
-  const tiles = new TileCache<HTMLCanvasElement>({
+  const tiles = new TileGrid<HTMLCanvasElement>({
     create(px) {
       const c = pool.pop() ?? document.createElement('canvas');
       if (c.width !== px || c.height !== px) {
