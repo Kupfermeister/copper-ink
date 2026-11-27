@@ -220,14 +220,19 @@ export interface Command {
 
 /* ================================================================ paint & theme */
 
-/** Ink layers, bottom to top; each is its own canvas blended with what lies below. */
-export type InkLayer = 'normal' | 'multiply' | 'add';
+/**
+ * Ink layers, bottom to top (BLEND_ORDER); each is its own canvas blended with what lies below. The glow layers lie
+ * under all normal ink: the glow color's haze (glowmul / glowadd, blended like markers) and its ring (glow, opaque).
+ */
+export type InkLayer = 'glowmul' | 'glowadd' | 'glow' | 'normal' | 'multiply' | 'add';
 
 /** A parsed paint string. `overlay` colors live on the multiply layer until the page theme resolves them. */
 export interface Paint {
   hex: string;
   blend: InkLayer;
   overlay?: boolean;
+  /** A glow color (pen presets only, never stored in a stroke): `hex` is the core, this the ring round it. */
+  ring?: string;
 }
 
 /** What a page looks like (same shape as theme.ts PageTheme). */

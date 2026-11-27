@@ -118,7 +118,7 @@ export interface ToolSettings {
   eraseMode?: EraseMode;
   /** Eraser: erases highlighter ink only. */
   eraseMarkers?: boolean;
-  /** Glow pen: color of the bright core (the tool color is the glow around it). */
+  /** The former glow pen's core color (v21); v22 folds the glow pen into the ballpoint's glow colors. */
   inner?: string;
 }
 

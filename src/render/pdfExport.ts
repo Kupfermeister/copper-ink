@@ -139,8 +139,20 @@ export function buildVectorPdf(
         content += 'Q\n';
       }
     });
-    content += layerOps(p, 'normal');
     const forms: PdfForm[] = [];
+    // The glow pen's haze (like the markers, see below) and ring, under all normal ink.
+    const hazeMul = layerOps(p, 'glowmul');
+    if (hazeMul) {
+      forms.push({ name: 'GMul', content: hazeMul });
+      content += 'q /Mul gs /GMul Do Q\n';
+    }
+    const hazeAdd = layerOps(p, 'glowadd');
+    if (hazeAdd) {
+      forms.push({ name: 'GAdd', content: hazeAdd });
+      content += 'q /Scr gs /GAdd Do Q\n';
+    }
+    content += layerOps(p, 'glow');
+    content += layerOps(p, 'normal');
     const multiply = layerOps(p, 'multiply');
     if (multiply) {
       forms.push({ name: 'Mult', content: multiply });

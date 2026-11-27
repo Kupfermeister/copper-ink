@@ -7,7 +7,7 @@ import { layoutText } from './textLayout.ts';
 /** Color of [[wiki link]] text. */
 export const LINK_COLOR = '#2563eb';
 
-/** Draws one object; ctx is in page coords. */
+/** Draws one object; ctx is in page coords. `scale` = device px per page unit (small pictures use a thumbnail). */
 export function drawObject(
   ctx: CanvasRenderingContext2D,
   o: PageObject,
@@ -15,6 +15,7 @@ export function drawObject(
   W: number,
   H: number,
   onLoad?: () => void,
+  scale = Infinity,
 ): void {
   ctx.save();
   if (o.turned && turnsRight()) {
@@ -26,7 +27,7 @@ export function drawObject(
   } else ctx.translate(o.x, o.y);
   const box = contentSize(o);
   if (o.type === 'image') {
-    const im = dataImage(o.data, onLoad);
+    const im = dataImage(o.data, onLoad, box.w * scale);
     if (im) ctx.drawImage(im, 0, 0, box.w, box.h);
   } else {
     const t = layoutText(o, page, W, H);
@@ -52,6 +53,7 @@ export function drawPageObjects(
   W: number,
   H: number,
   onLoad?: () => void,
+  scale = Infinity,
 ): void {
   const list = objectsOf(page);
   if (list.length === 0) return;
@@ -59,6 +61,6 @@ export function drawPageObjects(
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
   ctx.clip();
-  for (const o of list) if (!objectsHidden.has(o.id)) drawObject(ctx, o, page, W, H, onLoad);
+  for (const o of list) if (!objectsHidden.has(o.id)) drawObject(ctx, o, page, W, H, onLoad, scale);
   ctx.restore();
 }

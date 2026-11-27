@@ -1,9 +1,10 @@
 import type { InkDoc } from '../../core/types.ts';
 import type { Orientation, Settings, ToolPresets, ToolSettings } from '../../settings/types.ts';
+import { themeOf } from '../../core/theme.ts';
+import { colorSource } from '../../tools/builtin.ts';
 import { icon } from '../../tools/kit/icons.ts';
 import type { ToolRegistry } from '../../tools/registry.ts';
 import type { History, ToolId, Viewport } from '../../tools/tool.ts';
-import { VERSION_INFO, VERSION_TAG } from '../../version.ts';
 import { toLocalRect } from '../orient.ts';
 import { button, cap, el, pressable } from './controls.ts';
 import { buildOptionsMenu } from './menuPopover.ts';
@@ -93,10 +94,8 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
   const sep = (): HTMLElement => el('div', 'pn-sep');
   // In page mode the tools give way to the page actions.
   const pageSlot = el('div', 'pn-group pn-page-slot');
-  const versionLabel = el('span', 'pn-version-label', VERSION_TAG);
-  versionLabel.style.color = VERSION_INFO.css;
-  versionLabel.setAttribute('aria-hidden', 'true');
-  scroller.append(toolsG, pageSlot, sep(), undoB, redoB, optionsB, versionLabel);
+  // The version shows in the Options menu only.
+  scroller.append(toolsG, pageSlot, sep(), undoB, redoB, optionsB);
   main.append(scroller);
   // Second row: what the active tool paints with.
   const sub = el('div', 'pn-toolbar pn-subbar pn-glass');
@@ -295,6 +294,7 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
       active.id,
       tools()[active.id],
       presets()[active.id],
+      presets()[colorSource(active.id)],
       deps.settings().lasso,
       active.id === 'objects' || active.id === 'image' ? deps.objectOptions.key() : '',
     ]);
@@ -303,6 +303,9 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
       subbar.rebuild(active.id, active.ui.color, active.ui.sizes);
       reanchor();
     }
+    // The page-following first pen color takes the ink of the page under the view (CSS fades it across).
+    const ink = themeOf(deps.doc.getPage(deps.currentPageId())).ink;
+    for (const d of Array.from(bar.querySelectorAll<HTMLElement>('.pn-swatch[data-auto]'))) d.style.backgroundColor = ink;
     sub.hidden = swatchG.hidden && sizeG.hidden;
     subScroll.querySelector<HTMLElement>('.pn-sub-sep')!.hidden = swatchG.hidden || sizeG.hidden;
   }

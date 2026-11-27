@@ -3,12 +3,12 @@ import { formatPaint, parsePaint } from '../../core/paint.ts';
 import { AUTO_INK } from '../../core/theme.ts';
 import type { Paint } from '../../core/types.ts';
 import type { EraseMode, TipPreset, ToolSettings } from '../../settings/types.ts';
-import { DEFAULT_INK_TOOLS, SHAPE_TOOLS, SIZE_RANGE } from '../../tools/builtin.ts';
+import { colorSource, DEFAULT_INK_TOOLS, SHAPE_TOOLS, SIZE_RANGE } from '../../tools/builtin.ts';
 import type { ToolId } from '../../tools/tool.ts';
 import { createColorPicker } from '../colorPicker.ts';
 import { el, fmt1, segmented, slider } from './controls.ts';
 import { armedItem, section } from './menuPopover.ts';
-import { COLOR_TYPES, tipVars, type ColorType } from './options.ts';
+import { COLOR_TYPES, DEFAULT_GLOW_RING, PEN_COLOR_TYPES, tipVars, type ColorType } from './options.ts';
 import type { ToolbarCtx } from './toolbar.ts';
 
 /** Is this preset what the tool currently draws with? */
@@ -149,13 +149,22 @@ const COLOR_TYPE_HINT: Record<ColorType, string> = {
   normal: 'Covers what is below it, like a pen.',
   overlay:
     'Like a highlighter: it darkens light paper (multiply) and lights up dark paper (add), so it never hides what is below. Overlapping strokes never get stronger.',
+  glow: 'A glowing line: the center color on top of all ink, a ring twice as wide below all ink, and a see-through haze three times as wide below that.',
 };
-const colorTypeOf = (p: Paint): ColorType => (p.overlay || p.blend !== 'normal' ? 'overlay' : 'normal');
+const colorTypeOf = (p: Paint): ColorType =>
+  p.ring ? 'glow' : p.overlay || p.blend !== 'normal' ? 'overlay' : 'normal';
+/** Perceived lightness of #rrggbb in [0, 1]. */
+const lightness = (hex: string): number => {
+  const n = parseInt(hex.slice(1, 7), 16) || 0;
+  return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255;
+};
 
 /** Edits one color: an inline picker and how the color paints. */
 export function buildColorMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HTMLElement): void {
   const { deps } = ctx;
-  const paint = (): Paint => parsePaint(ctx.presets()[id].colors[index] ?? ctx.tools()[id].color);
+  /** The lasso edits the pen's colors. */
+  const src = colorSource(id);
+  const paint = (): Paint => parsePaint(ctx.presets()[src].colors[index] ?? ctx.tools()[id].color);
   // Dragging the picker fires on every pointer move: settings are written once per frame.
   let next: string | null = null;
   let raf = 0;
@@ -165,34 +174,73 @@ export function buildColorMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HT
     let v = next;
     next = null;
     // Only the first pen color may be the page-following ink: elsewhere it becomes a fixed near-black.
-    if (index > 0 || !DEFAULT_INK_TOOLS.has(id)) {
+    if (index > 0 || !DEFAULT_INK_TOOLS.has(src)) {
       const pp = parsePaint(v);
       if (pp.hex.toLowerCase() === AUTO_INK && pp.blend === 'normal' && !pp.overlay) v = formatPaint({ ...pp, hex: '#121212' });
     }
-    const colors = ctx.presets()[id].colors.slice();
+    const colors = ctx.presets()[src].colors.slice();
+    const old = colors[index];
     colors[index] = v;
-    ctx.setPresets(id, { colors });
+    ctx.setPresets(src, { colors });
     ctx.setTool(id, { color: v });
+    // Edited from the lasso: the pen keeps drawing with the edited color.
+    if (src !== id && ctx.tools()[src]?.color === old) ctx.setTool(src, { color: v });
   };
   const change = (patch: Partial<Paint>): void => {
     next = formatPaint({ ...(next ? parsePaint(next) : paint()), ...patch });
     if (!raf) raf = window.requestAnimationFrame(commit);
   };
   p.classList.add('pn-color-pop');
+  /** Glow colors: which of the two the picker edits. */
+  let part: 'core' | 'ring' = 'core';
+  const now = (): Paint => (next ? parsePaint(next) : paint());
   const picker = createColorPicker(
     paint().hex,
-    (hex) => change({ hex }),
+    (hex) => change(part === 'ring' ? { ring: hex } : { hex }),
     () => {
       deps.onColor?.(next ?? formatPaint(paint()));
     },
   );
+  const parts = segmented<'core' | 'ring'>(
+    [
+      ['core', 'Center'],
+      ['ring', 'Ring'],
+    ],
+    part,
+    (v) => {
+      part = v;
+      const cur = now();
+      picker.set(v === 'ring' ? (cur.ring ?? cur.hex) : cur.hex);
+    },
+  );
+  parts.hidden = colorTypeOf(paint()) !== 'glow';
   const hint = el('div', 'pn-menu-hint', COLOR_TYPE_HINT[colorTypeOf(paint())]);
   p.append(
     picker.el,
+    parts,
     section('Color type'),
-    segmented(COLOR_TYPES, colorTypeOf(paint()), (type) => {
+    segmented(src === 'pen' ? PEN_COLOR_TYPES : COLOR_TYPES, colorTypeOf(paint()), (type) => {
       hint.textContent = COLOR_TYPE_HINT[type];
-      change(type === 'overlay' ? { blend: 'multiply', overlay: true } : { blend: 'normal', overlay: false });
+      const cur = now();
+      if (type === 'glow') {
+        // A light color stays the center; a darker one becomes the ring round a white center.
+        const light = lightness(cur.hex) > 0.75;
+        change({
+          hex: light ? cur.hex : '#ffffff',
+          ring: cur.ring ?? (light ? DEFAULT_GLOW_RING : cur.hex),
+          blend: 'normal',
+          overlay: false,
+        });
+      } else
+        change(
+          type === 'overlay'
+            ? { blend: 'multiply', overlay: true, ring: undefined }
+            : { blend: 'normal', overlay: false, ring: undefined },
+        );
+      parts.hidden = type !== 'glow';
+      part = 'core';
+      picker.set(now().hex);
+      for (const [i, b] of Array.from(parts.children).entries()) b.classList.toggle('is-active', i === 0);
       deps.onColor?.(next!);
     }),
     hint,
@@ -203,11 +251,11 @@ export function buildColorMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HT
       'Tap again to delete',
       () => {
         if (raf) window.cancelAnimationFrame(raf);
-        const colors = ctx.presets()[id].colors.filter((_, i) => i !== index);
-        ctx.setPresets(id, { colors });
+        const colors = ctx.presets()[src].colors.filter((_, i) => i !== index);
+        ctx.setPresets(src, { colors });
         ctx.setTool(id, { color: colors[Math.min(index, colors.length - 1)] });
       },
-      ctx.presets()[id].colors.length <= 1 || (index === 0 && DEFAULT_INK_TOOLS.has(id)),
+      ctx.presets()[src].colors.length <= 1 || (index === 0 && DEFAULT_INK_TOOLS.has(src)),
     ),
   );
 }
@@ -234,12 +282,13 @@ export function buildLassoMenu(ctx: ToolbarCtx, p: HTMLElement): void {
 
 /** Adds a color right away (the current one, hue turned a bit so it is visibly new) and opens its editor. */
 export function addColor(ctx: ToolbarCtx, id: ToolId): void {
+  const src = colorSource(id);
   const cur = parsePaint(ctx.tools()[id].color);
   const hsv = hexToHsv(cur.hex) ?? { h: 0, s: 0, v: 0 };
   const hex = hsvToHex(hsv.s < 0.1 ? { h: 210, s: 0.7, v: 0.85 } : { ...hsv, h: (hsv.h + 40) % 360 });
   const v = formatPaint({ hex, blend: cur.blend });
-  const at = ctx.presets()[id].colors.length;
-  ctx.setPresets(id, { colors: [...ctx.presets()[id].colors, v] });
+  const at = ctx.presets()[src].colors.length;
+  ctx.setPresets(src, { colors: [...ctx.presets()[src].colors, v] });
   ctx.setTool(id, { color: v });
   const b = ctx.bar.querySelector<HTMLElement>(`[data-pk="c:${at}"]`);
   if (b) ctx.togglePopover(b, `c:${at}`, `${ctx.toolLabel(id)} color`, (p) => buildColorMenu(ctx, id, at, p));

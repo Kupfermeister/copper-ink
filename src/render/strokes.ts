@@ -126,9 +126,10 @@ export function paintShape(ctx: CanvasRenderingContext2D, shape: StrokeShape, sp
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   if (shape.closed && fillAlpha > 0) {
-    ctx.globalAlpha = fillAlpha;
+    const a0 = ctx.globalAlpha;
+    ctx.globalAlpha = a0 * fillAlpha;
     ctx.fill(shape.closed);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = a0;
   }
   if (shape.nib) {
     ctx.fill(shape.line);

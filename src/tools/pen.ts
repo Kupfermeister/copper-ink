@@ -1,13 +1,13 @@
-// Ballpoint, glow pen, highlighter or fill pen. No pressure: width comes from the tool size and tip.
-// The glow pen draws three ordinary strokes at once (stored as such): a wide darker additive glow, the pen color,
-// and a bright core on top.
+// Ballpoint, highlighter or fill pen. No pressure: width comes from the tool size and tip.
+// A glow color ("#core+#ring", ballpoint only) draws three ordinary strokes at once (stored as such): the core on the
+// normal layer, the ring twice as wide on the glow layer under all normal ink, and a see-through haze three times as
+// wide further down (multiplied on light paper, added on dark paper).
 import { AddItemsCommand } from '../core/commands/ink.ts';
-import { hexToHsv, hsvToHex } from '../core/color.ts';
-import { parsePaint } from '../core/paint.ts';
+import { glowHaze, parsePaint } from '../core/paint.ts';
 import { LiveStroke } from '../core/ink/liveStroke.ts';
 import { locate, pageOrigin, pageRect } from '../core/layout.ts';
 import type { StrokeSpec } from '../core/paint.ts';
-import { resolvePaint, themeOf } from '../core/theme.ts';
+import { isDark, resolvePaint, themeOf } from '../core/theme.ts';
 import type { BrushKind, Point, StrokeItem } from '../core/types.ts';
 import type { StrokeTuning } from '../settings/types.ts';
 import { encodeItems } from '../storage/inkCodec.ts';
@@ -16,20 +16,14 @@ import { storedTip, turnedTip } from './pen/fitting.ts';
 import { StrokeInk } from './pen/strokeInk.ts';
 import type { InputPoint, Tool, ToolContext, ToolId } from './tool.ts';
 
-/** Default core color of the glow pen. */
-export const GLOW_INNER = '#ff4fd8';
-
-/** The glow pen's three strokes, bottom to top, for its tool color and core color. */
-export function glowSpecs(color: string, inner: string, width: number): StrokeSpec[] {
-  const hex = parsePaint(color).hex;
-  const hsv = hexToHsv(hex);
-  const dark = hsv ? hsvToHex({ ...hsv, v: hsv.v * 0.55 }) : hex;
+/** A glow color's three strokes, bottom to top: haze (3×), ring (2×) and core (the tool width). */
+export function glowSpecs(core: string, ring: string, width: number, darkPaper: boolean): StrokeSpec[] {
   const ball = (w: number) => storedTip({ shape: 'round', angle: 0, thin: w, follow: false });
   const q = (w: number): number => Math.round(w * 16) / 16;
   return [
-    { brush: 'pen', color: `${dark}/add`, width: q(width * 4), tip: ball(q(width * 4)) },
-    { brush: 'pen', color: hex, width: q(width * 2), tip: ball(q(width * 2)) },
-    { brush: 'pen', color: parsePaint(inner).hex, width, tip: ball(width) },
+    { brush: 'pen', color: glowHaze(ring, darkPaper), width: q(width * 3), tip: ball(q(width * 3)) },
+    { brush: 'pen', color: `${parsePaint(ring).hex}/glow`, width: q(width * 2), tip: ball(q(width * 2)) },
+    { brush: 'pen', color: parsePaint(core).hex, width, tip: ball(width) },
   ];
 }
 
@@ -47,9 +41,8 @@ export function createPenTool(
   brush: BrushKind,
   label: string,
   icon: IconName,
-  glow = false,
 ): PenTool {
-  /** The stroke being drawn: one ink, or the glow pen's three. */
+  /** The stroke being drawn: one ink, or a glow color's three. */
   let current: StrokeInk[] | null = null;
   const pending: StrokeInk[][] = [];
   const tuning = (): StrokeTuning => ctx.settings().stroke;
@@ -108,10 +101,12 @@ export function createPenTool(
       const at = pts.length > 0 ? locate(ctx.doc, pts[0]) : null;
       if (!at) return;
       const ts = ctx.toolSettings(id);
-      const color = resolvePaint(ts.color, themeOf(at.page));
+      const theme = themeOf(at.page);
+      const color = resolvePaint(ts.color, theme);
       const width = Math.round(ts.size * 16) / 16;
+      const glow = brush === 'pen' ? parsePaint(color).ring : undefined;
       const specs: StrokeSpec[] = glow
-        ? glowSpecs(color, ts.inner ?? GLOW_INNER, width)
+        ? glowSpecs(color, glow, width, isDark(theme))
         : [{ brush, color, width, tip: storedTip(brush === 'fill' ? undefined : turnedTip(ts.tip, ctx.vp.turned)) }];
       const group = specs.map(
         (spec) =>

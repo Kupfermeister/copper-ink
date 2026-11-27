@@ -223,16 +223,21 @@ export function onGesture(c: RouterCtx, e: Event): void {
     st.gestureScale = 1;
     return;
   }
-  if (c.touches.size === 0 && g.scale && g.scale > 0) {
-    stopViewMotion(c);
-    c.vp.zoomAt(
-      screenOf(c, {
-        clientX: g.clientX ?? st.rect.left + c.vp.width / 2,
-        clientY: g.clientY ?? st.rect.top + c.vp.height / 2,
-      }),
-      g.scale / st.gestureScale,
-    );
+  // gestureend comes after the fingers lifted: applying its scale then zoomed (or jumped) the page a second time.
+  if (e.type === 'gestureend' || !g.scale || !(g.scale > 0)) return;
+  if (c.touches.size > 0) {
+    // A touch pinch moves the view itself; only keep the reference current.
     st.gestureScale = g.scale;
-    settleSoon(c);
+    return;
   }
+  stopViewMotion(c);
+  c.vp.zoomAt(
+    screenOf(c, {
+      clientX: g.clientX ?? st.rect.left + c.vp.width / 2,
+      clientY: g.clientY ?? st.rect.top + c.vp.height / 2,
+    }),
+    g.scale / st.gestureScale,
+  );
+  st.gestureScale = g.scale;
+  settleSoon(c);
 }

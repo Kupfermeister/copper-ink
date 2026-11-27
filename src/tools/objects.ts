@@ -1,7 +1,8 @@
 // Text fields and images (tool ids 'objects' and 'image'): tap to add or select, drag to move, handle to resize.
-import type { Page, Point } from '../core/types.ts';
-import { locate } from '../core/layout.ts';
-import { objectsHidden, objectsOf, SetObjectsCommand } from '../core/objects.ts';
+import type { Page, Point, Rect } from '../core/types.ts';
+import { inflateRect } from '../core/geometry.ts';
+import { locate, pageOrigin } from '../core/layout.ts';
+import { objectsHidden, objectsOf, SetObjectsCommand, type PageObject } from '../core/objects.ts';
 import type { Tool, ToolContext } from './tool.ts';
 import { dragged, drawSelection, fitted, hitAt, type ObjectsEnv, type ObjectsMode } from './objects/handles.ts';
 import { addImage as addImageTo, type ImageSource } from './objects/images.ts';
@@ -41,6 +42,11 @@ export interface ObjectsTool extends Tool {
  */
 export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsTool {
   const { doc, vp, renderer } = ctx;
+  /** World rect of an object (only that area is redrawn when it is picked up or put down). */
+  const area = (pageId: string, o: PageObject): Rect => {
+    const org = pageOrigin(doc, doc.pageIndex(pageId));
+    return inflateRect({ x: o.x + org.x, y: o.y + org.y, w: o.w, h: o.h }, 4);
+  };
   const env: ObjectsEnv = {
     ctx,
     root,
@@ -158,7 +164,7 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsT
         const o = press.hit;
         env.bringTool(o.type === 'text' ? 'objects' : 'image');
         objectsHidden.add(press.hit.id);
-        renderer.invalidate();
+        renderer.invalidateArea(area(press.pageId, press.hit));
         env.drag = { o: press.hit, page: doc.getPage(press.pageId) as Page };
       }
       if (env.drag && press.hit) {
@@ -176,15 +182,21 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsT
         objectsHidden.delete(d.o.id);
         const o = d.o.type === 'text' ? fitted(env, d.o, d.page) : d.o;
         env.replace(d.page, o, press.resize ? 'Resize' : 'Move');
-        renderer.invalidate();
+        if (press.hit) renderer.invalidateArea(area(d.page.id, press.hit));
+        renderer.invalidateArea(area(d.page.id, o));
         env.changed();
       } else if (!press.moved) tap(pts[0] ?? press.start);
     },
     cancel() {
+      const press0 = env.press?.hit;
       env.press = null;
-      if (env.drag) objectsHidden.delete(env.drag.o.id);
+      const d = env.drag;
       env.drag = null;
-      renderer.invalidate();
+      if (d) {
+        objectsHidden.delete(d.o.id);
+        renderer.invalidateArea(area(d.page.id, d.o));
+        if (press0) renderer.invalidateArea(area(d.page.id, press0));
+      }
       env.changed();
     },
     tapAt: (screen) => tap(vp.screenToWorld(screen)),

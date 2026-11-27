@@ -20,7 +20,7 @@ export interface ToolSettings {
   eraseMode?: 'object' | 'precise';
   /** Eraser: erases highlighter ink only. */
   eraseMarkers?: boolean;
-  /** Glow pen: color of the bright core (the tool color is the glow around it). */
+  /** The former glow pen's core color (v21); v22 folds the glow pen into the ballpoint's glow colors. */
   inner?: string;
 }
 
@@ -58,14 +58,14 @@ export const DEFAULT_TOOLS: Record<string, ToolSettings> = {
   eraser: { color: '#000000', size: 18, eraseMode: 'object' },
   lasso: { color: '#111111', size: 1 },
   objects: { color: '#111111', size: 18 },
-  // v21, appended to keep the saved key order. Purple glow round a magenta core.
+  // v21, appended to keep the saved key order. The glow pen itself is gone since v22 (its colors moved to the pen).
   glow: { color: '#8b5cf6', size: 2, inner: '#ff4fd8', tip: { shape: 'round', angle: 0, thin: 2, follow: false } },
 };
 
 /** Default presets.* (key order is the saved data.json order; the v4 migration loops over these keys). */
 export const DEFAULT_PRESETS: Record<string, ToolPresets> = {
-  // v21: the former feather's chisel is a ballpoint tip.
-  pen: { colors: ['#111111'], tips: [ball(2), chisel(4.5, 0.8, 145)] },
+  // v21: the former feather's chisel is a ballpoint tip. v22: glow colors ("#core+#ring") replace the glow pen.
+  pen: { colors: ['#111111', '#ffffff+#8b5cf6', '#ffffff+#ec4899'], tips: [ball(2), chisel(4.5, 0.8, 145)] },
   feather: { colors: ['#111111'], tips: [chisel(4.5, 0.8, 145)] },
   highlighter: {
     colors: ['#ff7733/overlay', '#ffdd00/overlay', '#66dd44/overlay', '#33bbff/overlay'],

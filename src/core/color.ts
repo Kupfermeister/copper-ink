@@ -33,3 +33,20 @@ export function hsvToHex({ h, s, v }: Hsv): string {
   };
   return `#${[f(5), f(3), f(1)].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 }
+
+/** `a` moved toward `b` by t in [0, 1] (both `#rrggbb`; `a` is returned when either does not parse). */
+export function mixHex(a: string, b: string, t: number): string {
+  const ma = /^#?([0-9a-f]{6})$/i.exec(a.trim());
+  const mb = /^#?([0-9a-f]{6})$/i.exec(b.trim());
+  if (!ma || !mb) return a;
+  const na = parseInt(ma[1], 16);
+  const nb = parseInt(mb[1], 16);
+  const ch = (s: number): string => {
+    const x = (na >> s) & 255;
+    const y = (nb >> s) & 255;
+    return Math.round(x + (y - x) * clamp01(t))
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
+}

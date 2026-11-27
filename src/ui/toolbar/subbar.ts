@@ -1,6 +1,6 @@
 import { parsePaint } from '../../core/paint.ts';
 import { AUTO_INK, themeOf } from '../../core/theme.ts';
-import { DEFAULT_INK_TOOLS, SIZE_RANGE } from '../../tools/builtin.ts';
+import { colorSource, DEFAULT_INK_TOOLS, SIZE_RANGE } from '../../tools/builtin.ts';
 import type { ToolId } from '../../tools/tool.ts';
 import { button, el, pressable } from './controls.ts';
 import { LASSO_MODES, tipVars } from './options.ts';
@@ -17,9 +17,6 @@ import {
 } from './toolPopover.ts';
 
 /** Tip size label: one decimal below 10. */
-/** Core colors offered for the glow pen. */
-const GLOW_CORES = ['#ffffff', '#ff4fd8', '#fff36b', '#7df9ff', '#b6ff7a', '#ffb36b'];
-
 const fmtSize = (v: number): string => (v < 10 ? String(Math.round(v * 10) / 10) : String(Math.round(v)));
 
 export interface Subbar {
@@ -117,10 +114,11 @@ export function createSubbar(ctx: ToolbarCtx): Subbar {
       };
       const onUp = (e: PointerEvent): void => {
         if (e.pointerId === down.pointerId && end() && to !== from) {
-          const colors = ctx.presets()[id].colors.slice();
+          const src = colorSource(id);
+          const colors = ctx.presets()[src].colors.slice();
           const [moved] = colors.splice(from, 1);
           colors.splice(to, 0, moved);
-          ctx.setPresets(id, { colors });
+          ctx.setPresets(src, { colors });
         }
       };
       if (touch) {
@@ -153,13 +151,21 @@ export function createSubbar(ctx: ToolbarCtx): Subbar {
     sizes.replaceChildren();
     const ts = ctx.tools()[id];
     const pr = ctx.presets()[id];
-    if (showColor && ts && pr) {
-      pr.colors.forEach((c, i) => {
+    const src = colorSource(id);
+    const colorsPr = ctx.presets()[src];
+    if (showColor && ts && colorsPr) {
+      colorsPr.colors.forEach((c, i) => {
         const selected = c === ts.color;
         const paint = parsePaint(c);
-        const blend = paint.overlay ? ', overlay' : paint.blend === 'normal' ? '' : `, ${paint.blend}`;
+        const blend = paint.ring
+          ? ', glow'
+          : paint.overlay
+            ? ', overlay'
+            : paint.blend === 'normal'
+              ? ''
+              : `, ${paint.blend}`;
         // The first pen color follows the page: it has nothing to edit.
-        const auto = i === 0 && DEFAULT_INK_TOOLS.has(id) && c === AUTO_INK;
+        const auto = i === 0 && DEFAULT_INK_TOOLS.has(src) && c === AUTO_INK;
         const hit = pressable(
           `pn-swatch-hit${selected ? ` is-active${auto ? '' : ' pn-editable'}` : ''}`,
           auto ? 'Default ink' : selected ? `Edit color${blend}` : `Color ${paint.hex}${blend}`,
@@ -178,6 +184,13 @@ export function createSubbar(ctx: ToolbarCtx): Subbar {
         }
         const dot = el('div', `pn-btn pn-swatch${selected ? ' is-active' : ''}`);
         dot.style.backgroundColor = auto ? themeOf(deps.doc.getPage(deps.currentPageId())).ink : paint.hex;
+        // The page-following ink morphs when the page under the view changes paper (Toolbar.refresh).
+        if (auto) dot.dataset.auto = '';
+        // A glow color: its core in the middle, the ring round it.
+        if (paint.ring) {
+          dot.dataset.glow = '';
+          dot.style.background = `radial-gradient(circle closest-side, ${paint.hex} 0 52%, ${paint.ring} 60% 100%)`;
+        }
         if (paint.blend !== 'normal') dot.dataset.blend = paint.blend;
         hit.append(dot);
         swatches.append(hit);
@@ -201,37 +214,14 @@ export function createSubbar(ctx: ToolbarCtx): Subbar {
         b.dataset.pk = `s:${i}`;
         if (id === 'eraser') b.dataset.erase = t.erase ?? 'object';
         for (const [k, v] of Object.entries(tipVars(t, max, 24, range))) b.style.setProperty(k, v);
-        // The size itself, small under the dot: tips that look alike can still be told apart.
-        b.dataset.size = fmtSize(t.size);
+        // The size itself, small in the corner: tips that look alike can still be told apart. Its own element, since
+        // ::before is the editable chevron of the selected tip (sharing it bent the number).
+        b.append(el('span', 'pn-tipsize', fmtSize(t.size)));
         sizes.append(b);
       });
       sizes.append(button('pn-add', 'Add tip', 'plus', () => ctx.asDraft(id, () => addTip(ctx, id))));
     }
     if (id === 'objects' || id === 'image') deps.objectOptions.build(sizes);
-    if (id === 'glow') {
-      // The glow pen's core color (the swatches pick the glow around it).
-      const inner = ts?.inner ?? '#ff4fd8';
-      const chip = pressable('pn-chip pn-glow-core', 'Core color of the glow pen', () =>
-        ctx.togglePopover(chip, 'g:core', 'Glow core', (p) => {
-          const row = el('div', 'pn-glow-cores');
-          for (const c of GLOW_CORES) {
-            const b = pressable(`pn-glow-dot${c === inner ? ' is-active' : ''}`, c, () => {
-              ctx.setTool('glow', { inner: c });
-              ctx.closePopover();
-              ctx.refresh();
-            });
-            b.style.background = c;
-            row.append(b);
-          }
-          p.append(row, el('div', 'pn-menu-hint', 'The bright line in the middle. The color swatches pick the glow around it.'));
-        }),
-      );
-      chip.dataset.pk = 'g:core';
-      const dot = el('span', 'pn-glow-dot');
-      dot.style.background = inner;
-      chip.append(dot, el('span', '', 'Core'));
-      sizes.append(chip);
-    }
     if (id === 'lasso') {
       const lasso = deps.settings().lasso;
       for (const [mode, label, hint] of LASSO_MODES) {

@@ -12,6 +12,9 @@ import {
   type RouterCtx,
 } from './state.ts';
 
+/** A multi-finger tap may move the view this little (screen px of finger travel) and still count as a tap. */
+const TAP_STILL_MOVE = 6;
+
 /** Pen held still at stroke start: the first long-press handler that returns a tool takes the stroke over. */
 export function onPenLongPress(c: RouterCtx): void {
   const s = c.st.stroke;
@@ -54,7 +57,9 @@ export function endGesture(c: RouterCtx, t: number, aborted: boolean): void {
   g.tEnd = t;
   st.lastGesture = g;
   let tapped = !1;
-  if (tap && tap.valid && !aborted && t - tap.t0 <= TAP_MAX_MS) {
+  // Once the view moved noticeably it was a pan, not a tap: putting the view back made the page jump back.
+  const still = mode === 'pending' || (g.panDist < TAP_STILL_MOVE && Math.abs(c.vp.get().zoom / g.startView.zoom - 1) < 0.03);
+  if (tap && tap.valid && still && !aborted && t - tap.t0 <= TAP_MAX_MS) {
     const n = tap.maxN;
     if (
       (n >= 2 && n <= 3

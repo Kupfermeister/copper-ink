@@ -1,12 +1,18 @@
 import type { GestureAction, LassoMode, TipPreset } from '../../settings/types.ts';
 
-/** How a color paints: solid, or as an overlay. */
-export type ColorType = 'normal' | 'overlay';
+/** How a color paints: solid, as an overlay, or (ballpoint only) as a glow. */
+export type ColorType = 'normal' | 'overlay' | 'glow';
 
 export const COLOR_TYPES: [ColorType, string][] = [
   ['normal', 'Solid'],
   ['overlay', 'Overlay'],
 ];
+
+/** The ballpoint's color types. */
+export const PEN_COLOR_TYPES: [ColorType, string][] = [...COLOR_TYPES, ['glow', 'Glow']];
+
+/** Ring a new glow color gets when its core is too light to be the ring itself. */
+export const DEFAULT_GLOW_RING = '#8b5cf6';
 
 export const GESTURES: [GestureAction, string][] = [
   ['undo', 'Undo'],

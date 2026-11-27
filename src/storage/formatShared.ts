@@ -29,8 +29,8 @@ export const DOC_KEYS: ReadonlySet<string> = new Set([
 /** Page keys the codec understands; anything else is preserved as "extra". */
 export const PAGE_KEYS: ReadonlySet<string> = new Set(['id', 'paper', 'col', 'row', 'orient', 'ink']);
 
-/** "#rrggbb" or "#rrggbbaa", optionally followed by "/normal", "/multiply" or "/add". */
-export const COLOR_RE = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?(?:\/(?:normal|multiply|add))?$/;
+/** "#rrggbb" or "#rrggbbaa", optionally followed by "/normal", "/multiply", "/add" or a glow layer "/glow…". */
+export const COLOR_RE = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?(?:\/(?:normal|multiply|add|glow|glowmul|glowadd))?$/;
 
 export function corrupt(message: string): never {
   throw new InkFormatError('corrupt', message);

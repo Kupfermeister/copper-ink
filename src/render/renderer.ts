@@ -378,6 +378,15 @@ export function createRenderer(
       overlayDirty = true;
       schedule();
     },
+    /** Redraw one world rect (e.g. an object picked up or put down) instead of everything. */
+    invalidateArea(r: Rect): void {
+      touched();
+      markDirty('normal', r);
+      tiles.invalidate(vp.viewRect(r));
+      base.invalidate(r);
+      composeDirty = true;
+      schedule();
+    },
     invalidate(): void {
       tiles.invalidate(undefined, true);
       base.invalidate();

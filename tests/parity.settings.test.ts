@@ -10,8 +10,9 @@ const refMerge = ref.mergeSettings as unknown as (x: unknown) => unknown;
 const fixture = (f: string) => JSON.parse(fs.readFileSync(`tests/fixtures/${f}`, 'utf8')) as unknown;
 
 /**
- * Additions since v0.6.0 (v17-v21): gestures.oneTap, the palm switches, windowed and fingerLasso appended at the end,
- * the glow pen appended to tools and presets, and the former feather's tips appended to the ballpoint's.
+ * Additions since v0.6.0 (v17-v22): gestures.oneTap, the palm switches, windowed and fingerLasso appended at the end,
+ * the glow pen appended to tools and presets, the former feather's tips appended to the ballpoint's, and (v22) glow
+ * colors appended to the ballpoint's colors.
  */
 const V17_KEYS = ['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'windowed', 'fingerLasso'] as const;
 type Loose = Record<string, unknown> & {
@@ -28,7 +29,10 @@ function asV16(x: unknown, like: unknown): string {
   delete s.presets.glow;
   const refTips = r.presets?.pen?.tips;
   if (s.presets?.pen && Array.isArray(refTips)) s.presets.pen.tips = s.presets.pen.tips.slice(0, refTips.length);
-  if (s.settingsVersion === 21) s.settingsVersion = 16;
+  const refColors = (r.presets?.pen as { colors?: unknown[] } | undefined)?.colors;
+  const pen = s.presets?.pen as { colors?: unknown[] } | undefined;
+  if (pen?.colors && Array.isArray(refColors)) pen.colors = pen.colors.slice(0, refColors.length);
+  if (s.settingsVersion === 22) s.settingsVersion = 16;
   return JSON.stringify(s);
 }
 
@@ -39,12 +43,12 @@ describe('settings parity with v0.6.0', () => {
     expect(Object.keys(DEFAULT_SETTINGS.presets).at(-1)).toBe('glow');
     expect(Object.keys(DEFAULT_SETTINGS).slice(-V17_KEYS.length)).toEqual([...V17_KEYS]);
     expect(Object.keys(DEFAULT_SETTINGS.gestures).at(-1)).toBe('oneTap');
-    expect(DEFAULT_SETTINGS.settingsVersion).toBe(21);
+    expect(DEFAULT_SETTINGS.settingsVersion).toBe(22);
   });
 
   it('v17 migration keeps saved palm values and fills in the new defaults', () => {
     const s = mergeSettings({ ...(fixture('settings-v0.6.json') as object), palmRejectionMs: 650 });
-    expect(s.settingsVersion).toBe(21);
+    expect(s.settingsVersion).toBe(22);
     expect(s.fingerLasso).toBe(false);
     expect(s.windowed).toBe(true);
     expect(mergeSettings({ ...s, windowed: false }).windowed).toBe(false);

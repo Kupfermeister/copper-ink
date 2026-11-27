@@ -110,3 +110,15 @@ Build under test: TealMango20 (0.6.0)
 - [ ] Camera scan: sharper, white paper, dark ink
 - [ ] Page mode > new page > Clipboard: image or PDF copied (or link copied) in Safari imports
 - [ ] Paper sheet previews follow the page color and line color; dark pages never flash white
+
+## v22 batch
+- [ ] No Glow pen tool; the Ballpoint has glow colors (swatch = center color with the ring round it); old glow pen colors are there as glow colors
+- [ ] Glow stroke: center on top of all ink, ring (2×) under all normal ink (crossing glow strokes merge their rings), haze (3×) below: lighter on white paper, darker on dark paper, see-through
+- [ ] Color editor of a ballpoint color: type Glow, Center / Ring switch picks what the picker edits
+- [ ] Moving between a light and a dark page: the first ballpoint color fades black <-> white
+- [ ] Lasso shows the ballpoint's colors; recoloring leaves markers alone; a glow color recolors a glow stroke's center, ring and haze
+- [ ] Object eraser: erased strokes get thinner and fade out over ~1 s; no lag on big notes
+- [ ] Precise eraser over a Fill shape, scribbling a lot and cutting it through: no crash, it falls apart into separate fills
+- [ ] Two-finger pan, quick and short: the page does not jump back (also with Undo palm drags off); a two-finger tap still undoes
+- [ ] Dragging a big picture is smooth
+- [ ] Version only in the Options menu (no label in the toolbar); the tip size number stays straight on the selected tip

@@ -242,6 +242,15 @@
       "semver": "0.6.8",
       "date": "2026-11-27",
       "summary": "Markers 60% true add/multiply, finger lasso + duplicate/delete markers/cross-page moves, glow pen (feather tips moved to ballpoint), relative tip previews, markers-only eraser, fill erase keeps outline, cleaner camera scans, Safari clipboard paste, paper previews in page colors"
+    },
+    {
+      "index": 29,
+      "name": "SkyMedlar29",
+      "color": "Sky",
+      "fruit": "Medlar",
+      "semver": "0.6.9",
+      "date": "2026-11-27",
+      "summary": "Glow pen becomes ballpoint glow colors (core on top, ring under all ink, see-through haze), first pen color morphs with the paper, lasso uses pen colors and skips markers, erased strokes fade out, precise fill erase no longer crashes, no jump-back after short two-finger pans, smoother image drag, version only in the menu, straight tip size labels"
     }
   ]
 }

@@ -123,8 +123,10 @@ const INTENDED = [
   /pre\.pn-debug-stats text: /,
   // Debug tuning sliders changed (palm time moved to settings, additive darkening went with true additive ink).
   /details\.pn-debug-tuning\[1\]\//,
-  // The feather's toolbar button is the glow pen now (v21).
-  /div\.pn-toolbar-scroll\[0\]\/div\.pn-group\[1\]\/button\.pn-btn\.pn-tool(\[0\]\/svg\.pn-icon\[[0-9]\]: \(none\) -> path| attrs: aria-label=Feather)/,
+  // The feather (v21) and then the glow pen (v22) are gone: the tool buttons after the ballpoint move up by one.
+  /pn-glass\.pn-toolbar\[0\]\/div\.pn-toolbar-scroll\[0\]\/div\.pn-group\[[1-8]\](\/button\.pn-btn\.pn-tool|: button\.pn-btn\.pn-tool -> \(none\))/,
+  // The ballpoint's colors gained glow colors (v22).
+  /pn-subbar\.pn-toolbar\[0\]\/div\.pn-toolbar-scroll\[0\]\/div\.pn-group\[\d+\]: (button\.pn-add\.pn-btn -> div\.pn-swatch-hit|\(none\) -> (button\.pn-add\.pn-btn|div\.pn-swatch-hit))/,
   // The ballpoint has the feather's chisel as a second tip, and tip buttons carry their size.
   /pn-subbar\.pn-toolbar\[0\]\/div\.pn-toolbar-scroll\[2\]/,
   // The selection bar gained Duplicate and Delete markers.
@@ -135,7 +137,8 @@ const INTENDED = [
 /** Saved settings as v0.6.0 would write them: without the v17 keys (oneTap, palm switches), version 16. */
 function withoutV17(x: unknown, like: unknown): unknown {
   if (Array.isArray(x)) {
-    // The ballpoint's tip list grew by the former feather's tips (v21): compare only the v0.6.0 part.
+    // The ballpoint's tip list grew by the former feather's tips (v21), its colors by glow colors (v22): compare only
+    // the v0.6.0 part.
     const n = Array.isArray(like) ? like.length : x.length;
     return x.slice(0, n).map((v, i) => withoutV17(v, Array.isArray(like) ? like[i] : undefined));
   }
@@ -144,7 +147,7 @@ function withoutV17(x: unknown, like: unknown): unknown {
   const o: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(x)) {
     if (['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'oneTap', 'windowed', 'fingerLasso', 'glow'].includes(k)) continue;
-    o[k] = k === 'settingsVersion' && v === 21 ? 16 : withoutV17(v, ref[k]);
+    o[k] = k === 'settingsVersion' && v === 22 ? 16 : withoutV17(v, ref[k]);
   }
   return o;
 }
@@ -161,7 +164,8 @@ describe('ink view DOM parity', () => {
     expect(neu.snap.displayText).toBe(ref.snap.displayText);
     expect(neu.snap.contentClasses).toEqual(ref.snap.contentClasses);
     expect(ref.snap.editor.length).toBeGreaterThan(0);
-    expect(neu.snap.versionLabels).toBe(1);
+    // The version shows in the Options menu only (no label in the toolbar any more).
+    expect(neu.snap.versionLabels).toBe(0);
     expect(ref.snap.versionLabels).toBe(0);
     expect(diffTrees(ref.snap.preview, neu.snap.preview)).toEqual([]);
     expect(neu.snap.editor.length).toBe(ref.snap.editor.length);

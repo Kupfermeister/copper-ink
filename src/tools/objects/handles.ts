@@ -114,7 +114,8 @@ export function drawSelection(env: ObjectsEnv, c: CanvasRenderingContext2D, view
   const org = pageOrigin(doc, doc.pageIndex(s.page.id));
   c.save();
   c.translate(org.x, org.y);
-  if (env.drag) drawObject(c, env.drag.o, env.drag.page, env.W(), env.H());
+  // Screen-sized picture while dragging: the full photo every frame made moving it lag.
+  if (env.drag) drawObject(c, env.drag.o, env.drag.page, env.W(), env.H(), undefined, view.zoom * env.ctx.vp.dpr);
   c.lineWidth = 1.5 * px;
   c.strokeStyle = `rgb(${OBJECTS_ACCENT})`;
   c.setLineDash([5 * px, 4 * px]);

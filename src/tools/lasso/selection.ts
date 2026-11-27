@@ -5,6 +5,7 @@ import type { RemoveTarget } from '../../core/commands/ink.ts';
 import { inflateRect, rectsIntersect, unionRect } from '../../core/geometry.ts';
 import { strokePolyline } from '../../core/ink/shape.ts';
 import { pageOrigin } from '../../core/layout.ts';
+import { blendOf, glowHaze, isMarkerLayer, parsePaint } from '../../core/paint.ts';
 import type { Command, Item, Point, Rect, StrokeItem } from '../../core/types.ts';
 import type { ToolContext } from '../tool.ts';
 import { insideFraction, touchesPolygon } from './polygon.ts';
@@ -103,20 +104,47 @@ export function pickInLoop(s: SelectionState): void {
   });
 }
 
-/** Runs one ReplaceItemsCommand per page (a CompositeCommand when several) rewriting each selected stroke. */
-function execPerPage(s: SelectionState, label: string, rewrite: (it: StrokeItem) => StrokeItem): void {
-  const cmds: Command[] = [...s.sel].map(([pageId, ids]) => {
+/**
+ * Runs one ReplaceItemsCommand per page (a CompositeCommand when several) rewriting each selected stroke; a stroke
+ * `rewrite` returns null for stays as it is.
+ */
+function execPerPage(s: SelectionState, label: string, rewrite: (it: StrokeItem) => StrokeItem | null): void {
+  const cmds: Command[] = [];
+  for (const [pageId, ids] of s.sel) {
     const repl = new Map<string, Item[]>();
     const page = s.ctx.doc.getPage(pageId);
-    for (const it of page?.items ?? []) if (it.kind === 'stroke' && ids.has(it.id)) repl.set(it.id, [rewrite(it)]);
-    return new ReplaceItemsCommand(label, pageId, repl);
-  });
+    for (const it of page?.items ?? []) {
+      if (it.kind !== 'stroke' || !ids.has(it.id)) continue;
+      const next = rewrite(it);
+      if (next) repl.set(it.id, [next]);
+    }
+    if (repl.size > 0) cmds.push(new ReplaceItemsCommand(label, pageId, repl));
+  }
   if (cmds.length === 1) s.ctx.history.exec(cmds[0]);
   else if (cmds.length > 1) s.ctx.history.exec(new CompositeCommand(label, cmds));
 }
 
+/**
+ * Recolors the selected pen ink; markers keep their color. A glow color ("#core+#ring") also recolors the ring and
+ * haze of glow strokes; a plain color recolors normal ink only.
+ */
 export function recolorSelection(s: SelectionState, color: string): void {
-  execPerPage(s, 'Recolor', (it) => transformStroke(it, 0, 0, color));
+  const p = parsePaint(color);
+  execPerPage(s, 'Recolor', (it) => {
+    const layer = blendOf(it.color);
+    if (isMarkerLayer(layer)) return null;
+    const next =
+      layer === 'normal'
+        ? p.ring
+          ? p.hex
+          : color
+        : !p.ring
+          ? null
+          : layer === 'glow'
+            ? `${p.ring}/glow`
+            : glowHaze(p.ring, layer === 'glowadd');
+    return next && next !== it.color ? transformStroke(it, 0, 0, next) : null;
+  });
 }
 
 export function hiddenIds(s: SelectionState): Set<string> {

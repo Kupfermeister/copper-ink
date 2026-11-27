@@ -1,59 +1,42 @@
 // Precise erasing of a fill: the outline is redrawn around the eraser, so the cut follows the eraser's edge instead
-// of a straight line bridging the gap.
+// of a straight line bridging the gap. Cutting right through a fill leaves separate fills.
 import type { Point } from '../types.ts';
+import { pointSegDistSq } from '../geometry.ts';
 import { cutPoints } from './capsule.ts';
 
 /** Points per full turn of an eraser arc. */
 const ARC_STEPS = 32;
+const TAU = Math.PI * 2;
 
-function insideRing(ring: ArrayLike<number>, x: number, y: number): boolean {
-  let inside = false;
+/** Twice the signed area of a closed flat xy ring. */
+function ringArea(ring: ArrayLike<number>): number {
   const n = ring.length >> 1;
-  for (let i = 0, j = n - 1; i < n; j = i++) {
-    const xi = ring[2 * i];
-    const yi = ring[2 * i + 1];
-    const xj = ring[2 * j];
-    const yj = ring[2 * j + 1];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
+  let a = 0;
+  for (let i = 0, j = n - 1; i < n; j = i++) a += ring[2 * j] * ring[2 * i + 1] - ring[2 * i] * ring[2 * j + 1];
+  return a;
 }
 
-/** Point of segment a-b nearest to p. */
-function nearestOnSeg(a: Point, b: Point, p: Point): Point {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const l = dx * dx + dy * dy;
-  const t = l > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0;
-  return { x: a.x + dx * t, y: a.y + dy * t };
-}
-
-/** Arc from e to s around the eraser, on the side that lies inside the fill (it carves the bite out). */
-function arc(ring: ArrayLike<number>, e: Point, s: Point, a: Point, b: Point, reach: number): number[] {
-  const c = nearestOnSeg(a, b, { x: (e.x + s.x) / 2, y: (e.y + s.y) / 2 });
-  const a0 = Math.atan2(e.y - c.y, e.x - c.x);
-  let a1 = Math.atan2(s.y - c.y, s.x - c.x);
-  // The two ways round: pick the one whose middle is inside the original outline.
-  let sweep = a1 - a0;
-  if (sweep > Math.PI) sweep -= 2 * Math.PI;
-  if (sweep < -Math.PI) sweep += 2 * Math.PI;
-  const mid = a0 + sweep / 2;
-  if (!insideRing(ring, c.x + Math.cos(mid) * reach, c.y + Math.sin(mid) * reach)) sweep -= Math.sign(sweep || 1) * 2 * Math.PI;
-  a1 = a0 + sweep;
-  const steps = Math.max(2, Math.ceil((Math.abs(sweep) / (2 * Math.PI)) * ARC_STEPS));
-  const out: number[] = [];
-  for (let k = 1; k < steps; k++) {
-    const t = a0 + ((a1 - a0) * k) / steps;
-    out.push(c.x + Math.cos(t) * reach, c.y + Math.sin(t) * reach);
+/** Point on the edge of capsule a-b (radius `reach`) seen from its middle `m` at angle `t` (the capsule is convex). */
+function edgeAt(m: Point, t: number, a: Point, b: Point, reach: number): [number, number] {
+  const dx = Math.cos(t);
+  const dy = Math.sin(t);
+  const limit = reach * reach;
+  let lo = 0;
+  let hi = reach + Math.hypot(b.x - a.x, b.y - a.y) / 2 + 1e-6;
+  for (let k = 0; k < 24; k++) {
+    const mid = (lo + hi) / 2;
+    if (pointSegDistSq(m.x + dx * mid, m.y + dy * mid, a.x, a.y, b.x, b.y) <= limit) lo = mid;
+    else hi = mid;
   }
-  return out;
+  return [m.x + dx * hi, m.y + dy * hi];
 }
 
 /**
- * Cuts a fill's closed outline (flat x,y list) with the eraser capsule a-b of radius `reach`. Returns the new outline
- * (the parts outside the eraser joined by arcs along its edge), [] when nothing is left, or null when untouched.
+ * Cuts a fill's closed outline (flat x,y list) with the eraser capsule a-b of radius `reach`. Returns what is left
+ * as outlines (the parts outside the eraser joined along its edge; several when the cut goes right through), [] when
+ * nothing is left, or null when untouched.
  */
-export function cutFill(ring: ArrayLike<number>, a: Point, b: Point, reach: number): number[] | null {
+export function cutFill(ring: ArrayLike<number>, a: Point, b: Point, reach: number): number[][] | null {
   const n = ring.length >> 1;
   if (n < 3) return cutPoints(ring, a, b, reach) ? [] : null;
   // Closed: the last point joins the first.
@@ -61,23 +44,70 @@ export function cutFill(ring: ArrayLike<number>, a: Point, b: Point, reach: numb
   closed.push(ring[0], ring[1]);
   const parts = cutPoints(closed, a, b, reach);
   if (!parts) return null;
-  const pieces = parts.filter((p) => p.length >= 2);
+  const pieces = parts.filter((p) => p.length >= 4);
   if (pieces.length === 0) return [];
   // The piece running over the start of the ring continues into the first one.
   const first = pieces[0];
   const last = pieces[pieces.length - 1];
   if (pieces.length > 1 && first[0] === closed[0] && first[1] === closed[1] && last[last.length - 2] === closed[0]) {
-    pieces[0] = [...last.slice(0, -2), ...first];
+    pieces[0] = last.slice(0, -2).concat(first);
     pieces.pop();
   }
-  const out: number[] = [];
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    out.push(...p);
-    const q = pieces[(i + 1) % pieces.length];
-    const e = { x: p[p.length - 2], y: p[p.length - 1] };
-    const s = { x: q[0], y: q[1] };
-    out.push(...arc(ring, e, s, a, b, reach));
+  // Walk the eraser's edge from where the outline goes in to the next place it comes out, the way that keeps the
+  // fill on the same side (against the outline's turning direction).
+  const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const dir = ringArea(ring) > 0 ? -1 : 1;
+  const angle = (x: number, y: number): number => Math.atan2(y - m.y, x - m.x);
+  const starts = pieces.map((p) => angle(p[0], p[1]));
+  const used = new Array<boolean>(pieces.length).fill(false);
+  const out: number[][] = [];
+  for (let s0 = 0; s0 < pieces.length; s0++) {
+    if (used[s0]) continue;
+    const res: number[] = [];
+    let i = s0;
+    // Each piece is used once, so this ends.
+    while (!used[i]) {
+      used[i] = true;
+      const p = pieces[i];
+      for (let k = 0; k < p.length; k++) res.push(p[k]);
+      const te = angle(p[p.length - 2], p[p.length - 1]);
+      let next = s0;
+      let best = Infinity;
+      for (let j = 0; j < pieces.length; j++) {
+        if (used[j] && j !== s0) continue;
+        let d = (dir * (starts[j] - te)) % TAU;
+        if (d < 0) d += TAU;
+        if (d < best) {
+          best = d;
+          next = j;
+        }
+      }
+      const steps = Math.ceil((best / TAU) * ARC_STEPS);
+      for (let k = 1; k < steps; k++) res.push(...edgeAt(m, te + (dir * best * k) / steps, a, b, reach));
+      i = next;
+    }
+    const thin = thinRing(res, reach / 8);
+    // Crumbs smaller than a sliver of the eraser are dropped.
+    if (thin.length >= 6 && Math.abs(ringArea(thin)) / 2 > reach * reach * 0.05) out.push(thin);
   }
-  return out.length >= 6 ? out : [];
+  return out;
+}
+
+/**
+ * Drops points closer than `gap` to the last kept one, so repeated cuts do not pile up points along the eraser's
+ * path (each pass adds a new arc).
+ */
+export function thinRing(xy: readonly number[], gap: number): number[] {
+  const n = xy.length >> 1;
+  if (n < 4) return xy.slice();
+  const g2 = gap * gap;
+  const out: number[] = [xy[0], xy[1]];
+  for (let i = 1; i < n; i++) {
+    const x = xy[2 * i];
+    const y = xy[2 * i + 1];
+    const dx = x - out[out.length - 2];
+    const dy = y - out[out.length - 1];
+    if (dx * dx + dy * dy >= g2) out.push(x, y);
+  }
+  return out;
 }

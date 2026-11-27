@@ -2,7 +2,7 @@ import type { InkDoc, LiveInk, Rect } from '../core/types.ts';
 import type { SoloLayer } from '../settings/types.ts';
 import { rectsIntersect, inflateRect } from '../core/geometry.ts';
 import { pageRect, pageOrigin } from '../core/layout.ts';
-import { BLEND_ORDER, MARKER_ALPHA } from '../core/paint.ts';
+import { BLEND_ORDER, MARKER_ALPHA, layerComposite } from '../core/paint.ts';
 import { themeOf } from '../core/theme.ts';
 import { pageImage } from './pageImage.ts';
 import { drawPageInk } from './pageInk.ts';
@@ -106,7 +106,7 @@ export function drawScene<V>(
       if (img) ctx.drawImage(img, r.x, r.y, r.w, r.h);
       ctx.save();
       ctx.translate(r.x, r.y);
-      drawPageObjects(ctx, page, r.w, r.h, onLoad);
+      drawPageObjects(ctx, page, r.w, r.h, onLoad, scale);
       ctx.restore();
     }
   ctx.restore();
@@ -135,7 +135,8 @@ export function drawScene<V>(
       }
     };
 
-    if (layer === 'normal') {
+    const op = layerComposite(layer);
+    if (!op) {
       ctx.save();
       paint(ctx, 0, 0);
       ctx.restore();
@@ -154,7 +155,7 @@ export function drawScene<V>(
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // The whole marker layer at MARKER_ALPHA, truly added or multiplied (no darkening, no brightening).
     ctx.globalAlpha = MARKER_ALPHA;
-    ctx.globalCompositeOperation = layer === 'add' ? 'lighter' : 'multiply';
+    ctx.globalCompositeOperation = op;
     ctx.drawImage(opts.scratch.a, 0, 0, w, h, dev.x, dev.y, w, h);
     ctx.restore();
   }

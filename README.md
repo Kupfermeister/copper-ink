@@ -1,6 +1,6 @@
 # Copper Ink
 
-<!-- version -->![version](https://img.shields.io/badge/version-JadePersimmon28-29a383) `0.6.8`<!-- /version -->
+<!-- version -->![version](https://img.shields.io/badge/version-SkyMedlar29-68ddfd) `0.6.9`<!-- /version -->
 
 Handwritten notes for Apple Pencil in Obsidian: pages or an endless canvas, pen, feather, highlighter,
 eraser, lasso, undo/redo. Notes are compact `.ink` files. Runs on iPad, iPhone and desktop.

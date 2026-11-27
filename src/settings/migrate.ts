@@ -166,6 +166,14 @@ export function mergeSettings(loaded: unknown): Settings {
     if (pen) s.presets.pen = { ...pen, tips: [...pen.tips, ...feather.filter((t) => !pen.tips.some((p) => same(p, t)))] };
     s.settingsVersion = 21;
   }
+  if (from < 22) {
+    // v22: the glow pen is gone; each of its colors becomes a glow color ("#core+#ring") of the ballpoint.
+    const inner = (s.tools.glow?.inner ?? '#ff4fd8').slice(0, 7).toLowerCase();
+    const pen = s.presets.pen;
+    const glow = (s.presets.glow?.colors ?? []).map((c) => `${inner}+${c.slice(0, 7).toLowerCase()}`);
+    if (pen) s.presets.pen = { ...pen, colors: [...pen.colors, ...glow.filter((c, i) => !pen.colors.includes(c) && glow.indexOf(c) === i)] };
+    s.settingsVersion = 22;
+  }
   return s;
 }
 

@@ -2,7 +2,7 @@ import type { InkDoc, Rect } from '../core/types.ts';
 import { inflateRect } from '../core/geometry.ts';
 import { contentBounds, pageSize } from '../core/layout.ts';
 import { themeOf } from '../core/theme.ts';
-import { MARKER_ALPHA } from '../core/paint.ts';
+import { BLEND_ORDER, MARKER_ALPHA, layerComposite } from '../core/paint.ts';
 import { pageImage } from './pageImage.ts';
 import { drawPageInk } from './pageInk.ts';
 import { drawPageObjects } from './pageObjects.ts';
@@ -69,10 +69,15 @@ export function renderPageToCanvas(
   const im = pageImage(page);
   if (im) ctx.drawImage(im, region.x, region.y, region.w, region.h);
   if (doc.layout === 'pages') drawPageObjects(ctx, page, region.w, region.h);
-  drawPageInk(ctx, page.items, ORIGIN, bounds, 'normal', null, view);
-  // Multiply and additive ink: drawn on their own bitmap (strokes overwrite each other), then blended in.
-  for (const layer of ['multiply', 'add'] as const) {
+  // Bottom up as on screen. Multiply and additive ink: drawn on their own bitmap (strokes overwrite each other), then
+  // blended in.
+  for (const layer of BLEND_ORDER) {
     if (!hasLayer(page.items, layer)) continue;
+    const op = layerComposite(layer);
+    if (!op) {
+      drawPageInk(ctx, page.items, ORIGIN, bounds, layer, null, view);
+      continue;
+    }
     const top = document.createElement('canvas');
     top.width = canvas.width;
     top.height = canvas.height;
@@ -84,7 +89,7 @@ export function renderPageToCanvas(
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // As on screen: the whole marker layer at MARKER_ALPHA, truly added or multiplied.
     ctx.globalAlpha = MARKER_ALPHA;
-    ctx.globalCompositeOperation = layer === 'multiply' ? 'multiply' : 'lighter';
+    ctx.globalCompositeOperation = op;
     ctx.drawImage(top, 0, 0);
     ctx.restore();
     top.width = top.height = 0;

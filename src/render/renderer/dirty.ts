@@ -52,7 +52,14 @@ export function addPatched(patched: Rect[], r: Rect): void {
   if (!merged) patched.push(r);
 }
 
-const FLASH_RGB: Record<InkLayer, string> = { normal: '255, 64, 64', multiply: '64, 160, 255', add: '255, 190, 0' };
+const FLASH_RGB: Record<InkLayer, string> = {
+  glowmul: '170, 90, 255',
+  glowadd: '170, 90, 255',
+  glow: '200, 120, 255',
+  normal: '255, 64, 64',
+  multiply: '64, 160, 255',
+  add: '255, 190, 0',
+};
 
 /** Fading boxes over recently redrawn areas; ctx is world -> device. */
 export function drawDirtyFlashes(
