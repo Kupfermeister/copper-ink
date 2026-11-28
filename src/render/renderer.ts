@@ -249,6 +249,9 @@ export function createRenderer(
       patchLayer.clear();
     }
     const moved = vp.x !== rx || vp.y !== ry || vp.zoom !== rz;
+    // Fingers on the glass, or the camera still gliding after them: only cheap work this frame.
+    const moving = interacting || vp.chasing();
+    if (!moving) patchLayer.resume();
     if (doc.layout === 'pages' && vp.width > 0) {
       const share = vp.zoom / vp.fitZoom();
       const far = farOut ? share < FAR_LEAVE : share < FAR_ENTER;
@@ -259,14 +262,14 @@ export function createRenderer(
         composeDirty = true;
       }
     }
-    const prefetch = !interacting && lives.length === 0 && now - lastChange >= IDLE_MS && !farOut;
+    const prefetch = !moving && lives.length === 0 && now - lastChange >= IDLE_MS && !farOut;
     tiles.setView({
       x: vp.x,
       y: vp.y,
       w: cssW / vp.zoom,
       h: cssH / vp.zoom,
       scale: vp.zoom * vp.dpr,
-      interacting,
+      interacting: moving,
       prefetch,
     });
     if (moved) {
@@ -276,10 +279,10 @@ export function createRenderer(
       composeDirty = true;
       if (overlayHas || overlays.length > 0) overlayDirty = true;
       // The patch layer is in the old view: redraw (in the new one) what the tiles do not cover yet.
-      patchLayer.rebase(now);
+      patchLayer.rebase(now, moving);
     }
     // Frame budget for drawing new pictures: small while the view moves or ink is live, so gestures stay smooth.
-    const busy = interacting || lives.length > 0;
+    const busy = moving || lives.length > 0;
     const t0 = performance.now();
     if (base.work(t0 + (busy ? 2 : 4), busy)) composeDirty = true;
     if (!farOut) {

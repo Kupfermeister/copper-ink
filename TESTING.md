@@ -115,7 +115,6 @@ Build under test: TealMango20 (0.6.0)
 - [ ] Color editor of a ballpoint color: type Glow, Center / Ring switch picks what the picker edits
 - [ ] Moving between a light and a dark page: the first ballpoint color fades black <-> white
 - [ ] Lasso shows the ballpoint's colors; recoloring leaves markers alone; a glow color recolors a glow stroke's center, ring and haze
-- [ ] Object eraser: erased strokes get thinner and fade out over ~1 s; no lag on big notes
 - [ ] Precise eraser over a Fill shape, scribbling a lot and cutting it through: no crash, it falls apart into separate fills
 - [ ] Two-finger pan, quick and short: the page does not jump back (also with Undo palm drags off); a two-finger tap still undoes
 - [ ] Dragging a big picture is smooth
@@ -125,7 +124,7 @@ Build under test: TealMango20 (0.6.0)
 - [ ] Palette colors are short (#rgb): the picker snaps to them; old colors are gone, defaults back (#000 follows the page)
 - [ ] Tip menu: Ink = Solid / Overlay (/ Glow on the ballpoint). Tip buttons: solid = color with a black edge, overlay = see-through, glow = glowing dot
 - [ ] Glow tip: ONE stroke (one undo, one lasso item) drawn as center + ring 4× + haze 8×; the haze is the ring color itself (no lightening/darkening); center color in the tip menu
-- [ ] Object eraser: the stroke falls apart into dots that shrink away in ½ s (no fade)
+- [ ] Object eraser: erased strokes vanish at once (no animation)
 - [ ] Eraser tips for markers only look like a yellow marker; precise tip: "Take leftovers up to" and "Fill edge precision" sliders work
 - [ ] Media tool (one button): cursor / +text / +image / +screenshot; tap media with the cursor to select, again to edit; selected = editor bar (Done, font list, size, B/I/U, center, magnet, delete)
 - [ ] Text: several fonts, B/I/U on a selection while typing, centered lines (also in PDF export)
@@ -148,3 +147,11 @@ Build under test: TealMango20 (0.6.0)
 - [ ] Paper sheet: Multiply profile; profile editor = three round color fields with the pen color picker
 - [ ] Photo button: no filter → gray → gray negative; the photo is not brightened, the page look stays
 - [ ] Erasing over pictures and texts, and panning over them, stays smooth (sprites)
+
+## v25 batch
+- [ ] Pinch, lift one finger, keep panning, lift: the view never jumps or zooms on its own
+- [ ] Zooming a big note in and out: no stutter; sharp tiles come back a moment after the fingers stop
+- [ ] Glow: haze is one soft gradient; a lasso selection shows a glow stroke as selected; no glow chisel tip left
+- [ ] Media button = screenshot symbol; icon buttons sit close together and square
+- [ ] Paper sheet stays on screen; the color picker opens only for the tapped field
+- [ ] Full screen: bottom corners rounded

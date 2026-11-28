@@ -339,6 +339,11 @@ export function createViewport(doc: InkDoc) {
       }
     },
 
+    /** The smoothed camera is still gliding toward its target (or back inside the limits). */
+    chasing(): boolean {
+      return chaseRaf !== 0;
+    },
+
     /** Input moves a target the view slides after (fingers, wheel, inertia); see SMOOTH_TAU_MS. */
     setSmooth(on: boolean): void {
       smooth = on;

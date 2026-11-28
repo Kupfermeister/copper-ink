@@ -57,11 +57,7 @@
 .pn-editor .pn-brushes {
   display: flex;
   align-items: center;
-  gap: 0;
-}
-.pn-editor .pn-brushes .pn-opt {
-  margin: 0;
-  padding: 0 7px;
+  gap: 2px;
 }
 .pn-editor .pn-opt-font {
   gap: 3px;
@@ -179,4 +175,42 @@
   box-shadow:
     inset 0 0 0 1px var(--pn-line),
     0 0 0 2.5px var(--pn-accent);
+}
+
+/* Icon-only chips (media, text bar, lasso modes): square, close together, no ring. */
+.pn-editor .pn-chip.pn-icon-chip {
+  justify-content: center;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  margin: 0 1px;
+  padding: 0;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.pn-editor .pn-chip.pn-icon-chip:has(.pn-chip-num) {
+  width: auto;
+  padding: 0 8px;
+}
+.pn-editor .pn-chip.pn-icon-chip.is-active {
+  background: var(--pn-hover);
+  color: var(--pn-fg);
+  box-shadow: inset 0 0 0 1.5px var(--pn-line);
+}
+.pn-editor .pn-opt-group .pn-icon-chip {
+  margin: 0;
+}
+
+/* The paper sheet never runs off the screen: it scrolls. */
+.pn-editor .pn-sheet-card {
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Full screen: the editor's bottom corners round off with the screen. */
+.pn-editor:not(.pn-windowed) {
+  overflow: hidden;
+  border-bottom-left-radius: 22px;
+  border-bottom-right-radius: 22px;
 }

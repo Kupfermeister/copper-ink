@@ -26,7 +26,7 @@ export const PEN_SPECS: readonly PenSpec[] = [
 ];
 
 /** Text, images and screenshots: one tool, its brushes pick what a tap or drag on the page does. */
-export const OBJECTS_SPEC: ToolSpec = { id: 'objects', label: 'Media', icon: 'media', defaultInk: true };
+export const OBJECTS_SPEC: ToolSpec = { id: 'objects', label: 'Media', icon: 'scan', defaultInk: true };
 
 /** Registration order (the first one becomes active). */
 export const TOOL_SPECS: readonly ToolSpec[] = [...PEN_SPECS, ERASER_SPEC, LASSO_SPEC, OBJECTS_SPEC];

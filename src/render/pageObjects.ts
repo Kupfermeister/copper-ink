@@ -23,7 +23,7 @@ interface Sprite {
 }
 const sprites = new WeakMap<PageObject, Sprite>();
 const spriteList: Sprite[] = [];
-export const SPRITE_BUDGET = 48 * 1024 * 1024;
+export const SPRITE_BUDGET = 32 * 1024 * 1024;
 export const SPRITE_MAX_SIDE = 2048;
 let spriteBytes = 0;
 

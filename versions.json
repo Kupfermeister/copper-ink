@@ -269,6 +269,15 @@
       "semver": "0.6.11",
       "date": "2026-11-28",
       "summary": "Centered toolbar without notes tree, full screen button, no Obsidian sidebar swipes, round tip slider steps, glow ring 3x with fading haze and no chisel, new ballpoint colors, media icon/brushes/font dropdown/text under UI, steadier text layout, double taps win over lasso and media, sharp in-place screenshots, no snap-back on quick pinches, smoother pan/zoom, Multiply profile and round color fields, plain gray/negative photo filter, media sprites, lighter eraser"
+    },
+    {
+      "index": 32,
+      "name": "CopperLoquat32",
+      "color": "Copper",
+      "fruit": "Loquat",
+      "semver": "0.6.12",
+      "date": "2026-11-28",
+      "summary": "Pan/zoom revamp: fingers sampled once per frame and added to the view target (no more jump/zoom-out when a finger lifts), no exact redraws while the view moves, faster tile fade, leaner memory; glow haze as one soft gradient, glow selection outline, glow chisel tips removed; eraser animation removed; screenshot icon for Media, square close icon buttons, paper sheet stays short and on screen, rounded full screen corners"
     }
   ]
 }

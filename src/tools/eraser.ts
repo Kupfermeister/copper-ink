@@ -10,7 +10,6 @@ import { computeStrokeBBox, strokePolyline } from '../core/ink/shape.ts';
 import { locate, pageOrigin, pageRect } from '../core/layout.ts';
 import { blendOf, inkLayers, inkWidth } from '../core/paint.ts';
 import { paintShape, polylineShape, type StrokeShape } from '../render/strokes.ts';
-import { FadeInk } from './eraser/fade.ts';
 import { fitTolerance } from './pen/fitting.ts';
 import type { InputPoint, Tool, ToolContext, ToolSpec } from './tool.ts';
 
@@ -98,12 +97,6 @@ export function createEraserTool(ctx: ToolContext): Tool {
   const hits = new Map<string, Set<string>>();
   const hitIds = new Set<string>();
   const cuts = new Map<string, CutInk>();
-  /** Strokes the object eraser took, fading out (they outlive the gesture). */
-  const fades = new Set<FadeInk>();
-  const faded = (ink: FadeInk): void => {
-    fades.delete(ink);
-    ctx.renderer.removeLive(ink);
-  };
   let last: InputPoint | null = null;
   let cursor: InputPoint | null = null;
   let active = false;
@@ -156,11 +149,8 @@ export function createEraserTool(ctx: ToolContext): Tool {
 
   function eraseObjects(a: Point, b: Point): boolean {
     let changed = false;
-    for (const { i, pageId, la, lb, s } of candidates(a, b)) {
+    for (const { pageId, la, lb, s } of candidates(a, b)) {
       if (hitIds.has(s.id) || !strokeHitsCapsule(s, la, lb, radius())) continue;
-      const fade = new FadeInk(s, pageOrigin(ctx.doc, i), pageRect(ctx.doc, i), performance.now(), faded);
-      fades.add(fade);
-      ctx.renderer.addLive(fade);
       let set = hits.get(pageId);
       if (!set) hits.set(pageId, (set = new Set()));
       set.add(s.id);
@@ -285,8 +275,6 @@ export function createEraserTool(ctx: ToolContext): Tool {
     cancel() {
       if (!active) return;
       // Nothing was erased: the strokes come back at once.
-      for (const f of fades) ctx.renderer.removeLive(f);
-      fades.clear();
       reset();
     },
   };

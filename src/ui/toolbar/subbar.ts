@@ -222,7 +222,7 @@ export function createSubbar(ctx: ToolbarCtx): Subbar {
         const on = lasso.mode === mode;
         const text = mode === 'threshold' ? `${label} ${Math.round(lasso.threshold * 100)}%` : label;
         const chip = pressable(
-          `pn-chip pn-lasso-mode${on ? ' is-active' : ''}${on && mode === 'threshold' ? ' pn-editable' : ''}`,
+          `pn-chip pn-lasso-mode pn-icon-chip${on ? ' is-active' : ''}${on && mode === 'threshold' ? ' pn-editable' : ''}`,
           hint,
           () => {
             if (on) {

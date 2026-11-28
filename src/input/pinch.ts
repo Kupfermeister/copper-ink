@@ -29,6 +29,12 @@ export class PinchTracker {
   }
 
   apply(target: PinchTarget, points: readonly Point[]): void {
+    // A finger came or went since the last rebase: its centroid and spread mean something else now (applying them
+    // made the view jump and zoom out when a finger lifted). Start over from here instead.
+    if (points.length !== this.n) {
+      this.rebase(points);
+      return;
+    }
     const c = centroid(points);
     const dx = c.x - this.cx;
     const dy = c.y - this.cy;

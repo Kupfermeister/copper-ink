@@ -19,7 +19,7 @@ export const BASE_MAX_PX = 3.5e6;
 export const BASE_NEIGHBOURS = 1;
 /** Pixel cap of one backup, and of all backups together. */
 export const BACKUP_MAX_PX = 3.5e5;
-export const BACKUP_TOTAL_PX = 8e6;
+export const BACKUP_TOTAL_PX = 6e6;
 /** Most pixels painted per band (one drawScene call). */
 const BAND_PX = 4e5;
 /**

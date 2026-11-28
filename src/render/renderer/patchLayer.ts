@@ -137,8 +137,15 @@ export function createPatchLayer(h: PatchHost) {
     if (patched.length === 0 && queue.length === 0) releasePatch();
   }
 
-  /** The patch layer is in the old view: redraw (in the new one) what the tiles do not cover yet. */
-  function rebase(now: number): void {
+  /** Patched areas set aside while the view moves (redrawn once it stops). */
+  const deferred: Rect[] = [];
+
+  /**
+   * The patch layer is in the old view: redraw (in the new one) what the tiles do not cover yet. While the view moves
+   * (`moving`) that redraw waits: exact redraws of whole areas every frame were what made zooming lag. The page
+   * pictures underneath already show the change.
+   */
+  function rebase(now: number, moving = false): void {
     const keep: Rect[] = [];
     for (const r of patched) if (liveTouches(lives, r) || !h.covered(vp.viewRect(r), now)) keep.push(r);
     patched.length = 0;
@@ -147,8 +154,16 @@ export function createPatchLayer(h: PatchHost) {
       patchCtx.setTransform(1, 0, 0, 1, 0, 0);
       patchCtx.clearRect(0, 0, bw, bh);
     }
-    for (const r of keep) h.markDirty('normal', r);
-    if (keep.length === 0 && queue.length === 0) releasePatch();
+    for (const r of keep) {
+      if (moving && !liveTouches(lives, r)) deferred.push(r);
+      else h.markDirty('normal', r);
+    }
+    if (keep.length === 0 && queue.length === 0 && deferred.length === 0) releasePatch();
+  }
+
+  /** The view stopped: what waited gets its exact redraw. */
+  function resume(): void {
+    for (const r of deferred.splice(0)) h.markDirty('normal', r);
   }
 
   return {
@@ -158,6 +173,7 @@ export function createPatchLayer(h: PatchHost) {
     draw: drawPatch,
     retire: retirePatches,
     rebase,
+    resume,
     destroy(): void {
       freeScratch(patchScratch);
       patchCtx = null;

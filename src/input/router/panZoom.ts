@@ -1,4 +1,6 @@
 // Touch navigation: one-finger pan, pinch, fling inertia, wheel / trackpad / Safari gesture zoom.
+// Finger moves only record where the fingers are. Once per frame the motion since the last frame (centroid shift and
+// spread ratio of the same fingers) is added to the view's target, and the smoothed camera glides after it.
 import { PAN_SLOP, PINCH_SCALE_SLOP, PINCH_SLOP, TAP_MAX_MOVE } from '../../core/constants.ts';
 import { centroid, meanSpread } from '../pinch.ts';
 import { decayVelocity } from '../velocity.ts';
@@ -140,28 +142,16 @@ export function navMove(c: RouterCtx, touch: TouchRec, prev: { x: number; y: num
     startNav(c, t);
     return;
   }
-  if (st.mode === 'pinch') {
-    touch.rep = !0;
-    st.pinchDirty = !0;
-    // Apply the pinch once every live finger has reported this frame, or at the next frame at the latest.
-    let all = !0;
-    for (const l of liveTouches(c)) {
-      if (!l.rep) all = !1;
-    }
-    if (all) {
-      flushPinch(c, t);
-    } else if (!st.pinchRaf)
-      st.pinchRaf = c.clock.raf(() => {
-        st.pinchRaf = 0;
-        flushPinch(c, c.clock.now());
-      });
-    return;
-  }
-  const pts = livePoints(c);
-  c.pinch.apply(c.vp, pts);
-  const cen = centroid(pts);
-  c.vel.add(t, cen.x, cen.y);
-  if (st.gesture) st.gesture.panDist += dist(touch.cur, prev);
+  touch.rep = !0;
+  st.pinchDirty = !0;
+  if (st.mode === 'pan' && st.gesture) st.gesture.panDist += dist(touch.cur, prev);
+  // Sampled once per frame: all moves of this frame become one step of the view.
+  if (!st.pinchRaf)
+    st.pinchRaf = c.clock.raf(() => {
+      st.pinchRaf = 0;
+      flushPinch(c, c.clock.now());
+    });
+  void t;
 }
 
 export function flushPinch(c: RouterCtx, t: number): void {
@@ -169,13 +159,13 @@ export function flushPinch(c: RouterCtx, t: number): void {
   if ((st.pinchRaf && (c.clock.caf(st.pinchRaf), (st.pinchRaf = 0)), !st.pinchDirty)) return;
   st.pinchDirty = !1;
   for (const l of liveTouches(c)) l.rep = !1;
-  if (st.mode !== 'pinch') return;
+  if (st.mode !== 'pinch' && st.mode !== 'pan') return;
   const pts = livePoints(c);
   const ratio0 = c.pinch.ratio;
   c.pinch.apply(c.vp, pts);
   const cen = centroid(pts);
   c.vel.add(t, cen.x, cen.y);
-  if (st.gesture) {
+  if (st.gesture && st.mode === 'pinch') {
     // Fingers spreading or closing count as movement too: a quick pinch is not a two-finger tap.
     st.gesture.panDist += Math.abs(c.pinch.ratio - ratio0) * c.pinch.r0;
     if (st.gesture.lastC) st.gesture.panDist += dist(cen, st.gesture.lastC);

@@ -2,7 +2,7 @@ import { RemoveItemsCommand } from '../core/commands/ink.ts';
 import { Emitter } from '../core/emitter.ts';
 import { inflateRect, unionRect } from '../core/geometry.ts';
 import { pageOrigin } from '../core/layout.ts';
-import { BLEND_ORDER, inkLayers } from '../core/paint.ts';
+import { BLEND_ORDER, GLOW_RING, inkLayers, isGlowPaint } from '../core/paint.ts';
 import type { InkLayer, LiveInk, Point, Rect, StrokeItem, Unsub } from '../core/types.ts';
 import { itemShape, paintItem } from '../render/strokes.ts';
 import { commitMoveAcross, deleteMarkers, duplicateSelection, hasMarkers } from './lasso/actions.ts';
@@ -136,7 +136,7 @@ export function createLassoTool(ctx: ToolContext): LassoTool {
       c.translate(o.x + so.x, o.y + so.y);
       c.globalAlpha = 0.22;
       c.strokeStyle = `rgb(${LASSO_ACCENT})`;
-      c.lineWidth = s.item.width + 7 * px;
+      c.lineWidth = (isGlowPaint(s.item.color) ? s.item.width * GLOW_RING : s.item.width) + 7 * px;
       c.lineCap = 'round';
       c.lineJoin = 'round';
       c.stroke(itemShape(s.item).line);

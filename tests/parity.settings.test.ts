@@ -43,7 +43,7 @@ function asV16(x: unknown, like: unknown): string {
     if (rc) pr.colors = rc;
     for (const t of pr.tips) for (const k of ['ink', 'core']) delete t[k];
   }
-  if (s.settingsVersion === 24) s.settingsVersion = 16;
+  if (s.settingsVersion === 25) s.settingsVersion = 16;
   return JSON.stringify(s);
 }
 
@@ -54,12 +54,12 @@ describe('settings parity with v0.6.0', () => {
     expect(Object.keys(DEFAULT_SETTINGS.presets).at(-1)).toBe('glow');
     expect(Object.keys(DEFAULT_SETTINGS).slice(-V17_KEYS.length)).toEqual([...V17_KEYS]);
     expect(Object.keys(DEFAULT_SETTINGS.gestures).at(-1)).toBe('oneTap');
-    expect(DEFAULT_SETTINGS.settingsVersion).toBe(24);
+    expect(DEFAULT_SETTINGS.settingsVersion).toBe(25);
   });
 
   it('v17 migration keeps saved palm values and fills in the new defaults', () => {
     const s = mergeSettings({ ...(fixture('settings-v0.6.json') as object), palmRejectionMs: 650 });
-    expect(s.settingsVersion).toBe(24);
+    expect(s.settingsVersion).toBe(25);
     expect(s.fingerLasso).toBe(false);
     expect(s.windowed).toBe(true);
     expect(mergeSettings({ ...s, windowed: false }).windowed).toBe(false);

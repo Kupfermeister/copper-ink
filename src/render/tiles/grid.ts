@@ -107,7 +107,7 @@ export class TileGrid<C> {
     readonly host: TileHost<C>,
     o: Partial<TileGridOptions> = {},
   ) {
-    this.o = { tilePx: 256, levelsPerOctave: 2, maxBytes: 80 * 1048576, fadeMs: 1000, ...o };
+    this.o = { tilePx: 256, levelsPerOctave: 2, maxBytes: 64 * 1048576, fadeMs: 300, ...o };
   }
 
   scaleOf(l: number): number {

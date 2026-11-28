@@ -5,7 +5,7 @@ import type { BrushKind, InkLayer, Paint, Tip } from './types.ts';
    Palette colors are short "#rgb"; the tip's ink type (solid, overlay, glow) turns them into a paint (inkPaint).
    A glow stroke is ONE stroke "#core+#ring[/glowadd]": drawn three times, the core on the normal layer, the ring
    GLOW_RING times as wide on the glow layer and the haze GLOW_HAZE times as wide on a marker layer below that. The haze
-   fades from opaque at the line to clear at its edge (HAZE_STEPS nested lines). */
+   is one soft line, opaque at the ring and fading to clear at its edge. */
 
 /** Which ink layer a stroke lives on. Ink is always opaque; the layers blend with what is below them. */
 export type Blend = InkLayer;
@@ -21,9 +21,6 @@ export const MARKER_ALPHA = 0.6;
 /** A glow stroke's ring and haze, as multiples of its width. */
 export const GLOW_RING = 3;
 export const GLOW_HAZE = 8;
-/** The haze is HAZE_STEPS lines, each narrower and laid over the last at HAZE_ALPHA: denser toward the middle. */
-export const HAZE_STEPS = 6;
-export const HAZE_ALPHA = 0.32;
 
 /** Is this one of a glow stroke's haze layers? */
 export const isHazeLayer = (l: InkLayer): boolean => l === 'glowmul' || l === 'glowadd';

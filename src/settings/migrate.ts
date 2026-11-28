@@ -199,6 +199,17 @@ export function mergeSettings(loaded: unknown): Settings {
     if (s.tools.pen) s.tools.pen = { ...s.tools.pen, color: DEFAULT_SETTINGS.tools.pen.color };
     s.settingsVersion = 24;
   }
+  if (from < 25) {
+    // v25: a glow is drawn with a ball only; glow chisel tips (which could not be drawn) go.
+    const pen = s.presets.pen;
+    if (pen) {
+      const tips = pen.tips.filter((t) => !(t.ink === 'glow' && t.shape === 'nib'));
+      s.presets.pen = { ...pen, tips: tips.length > 0 ? tips : DEFAULT_SETTINGS.presets.pen.tips.map((t) => ({ ...t })) };
+    }
+    const tip = s.tools.pen?.tip;
+    if (tip && tip.ink === 'glow' && tip.shape === 'nib') s.tools.pen = { ...s.tools.pen, tip: { ...tip, shape: 'round', thin: s.tools.pen.size } };
+    s.settingsVersion = 25;
+  }
   return s;
 }
 

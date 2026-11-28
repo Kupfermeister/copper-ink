@@ -63,7 +63,8 @@ function promoteHeld(c: RouterCtx): void {
 
 function dropLive(c: RouterCtx, touch: TouchRec, cancelled: boolean, t: number): void {
   const st = c.st;
-  flushPinch(c, t);
+  // The lifted finger is already gone: a motion still waiting for this frame would be measured without it.
+  cancelPinchFrame(c);
   touch.state = 'ignored';
   if (cancelled && st.tap) st.tap.valid = !1;
   if (liveTouches(c).length > 0) {

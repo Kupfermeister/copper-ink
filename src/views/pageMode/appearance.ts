@@ -67,7 +67,7 @@ type ProfilePart = 'paper' | 'accent' | 'ink';
  * A profile being made or changed: three round color fields (page, lines, ink) and the overlay blend. The tapped field
  * is edited with the same picker as the pen colors.
  */
-function profileEditor(initial: PageTheme, onChange: (t: PageTheme) => void): HTMLDivElement {
+function profileEditor(initial: PageTheme, onChange: (t: PageTheme) => void, onResize: () => void): HTMLDivElement {
   let theme = initial;
   let part: ProfilePart = 'paper';
   const panel = document.createElement('div');
@@ -107,9 +107,13 @@ function profileEditor(initial: PageTheme, onChange: (t: PageTheme) => void): HT
     d.title = NAMES[k];
     d.setAttribute('aria-label', NAMES[k]);
     d.addEventListener('click', () => {
+      // The picker opens under the tapped field; tapping it again closes the picker (the sheet stays short).
+      const open = picker.el.style.display !== 'none' && part === k;
       part = k;
+      picker.el.style.display = open ? 'none' : '';
       picker.set(toHex(theme[k]));
       paint();
+      onResize();
     });
     dot[k] = d;
     dots.append(d);
@@ -136,6 +140,7 @@ function profileEditor(initial: PageTheme, onChange: (t: PageTheme) => void): HT
   }
   syncBlend();
   paint();
+  picker.el.style.display = 'none';
   panel.append(dots, picker.el, blend);
   return panel;
 }
@@ -156,6 +161,11 @@ export function paperSheet(
   s.closeSheet();
   let theme = initialTheme ?? s.lastTheme;
   let paper = current;
+  /** Centered, and kept on screen when it grows (it scrolls past the screen height). */
+  const place = (): void => {
+    card.style.left = `${Math.max(8, (s.root.clientWidth - card.offsetWidth) / 2)}px`;
+    card.style.top = `${Math.max(8, (s.root.clientHeight - card.offsetHeight) / 2)}px`;
+  };
   const sheet = document.createElement('div');
   sheet.className = 'pn-sheet';
   const card = document.createElement('div');
@@ -242,6 +252,7 @@ export function paperSheet(
   };
   const showEditor = (): void => {
     editSlot.replaceChildren();
+    window.requestAnimationFrame(place);
     const list = s.deps.settings().paperProfiles ?? [];
     const pr = list[editing];
     if (!pr) return;
@@ -258,14 +269,18 @@ export function paperSheet(
       showEditor();
     });
     editSlot.append(
-      profileEditor(themeOfProfile(pr), (t) => {
+      profileEditor(
+        themeOfProfile(pr),
+        (t) => {
         const next = (s.deps.settings().paperProfiles ?? []).slice();
         next[editing] = { ...next[editing], ...t };
         saveProfiles(next);
         theme = t;
         paint();
         buildProfiles();
-      }),
+        },
+        () => window.requestAnimationFrame(place),
+      ),
       del,
     );
   };
@@ -311,8 +326,7 @@ export function paperSheet(
     }
   });
   s.root.append(sheet);
-  card.style.left = `${(s.root.clientWidth - card.offsetWidth) / 2}px`;
-  card.style.top = `${(s.root.clientHeight - card.offsetHeight) / 2}px`;
+  place();
   s.sheet = sheet;
 }
 

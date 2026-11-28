@@ -130,6 +130,6 @@ describe('settings v22 + v23', () => {
     // v23 then drops the old colors again and gives the ballpoint a glow tip instead.
     expect(s.presets.pen.colors).toEqual(DEFAULT_SETTINGS.presets.pen.colors);
     expect(s.presets.pen.tips.some((t) => t.ink === 'glow')).toBe(true);
-    expect(s.settingsVersion).toBe(24);
+    expect(s.settingsVersion).toBe(25);
   });
 });

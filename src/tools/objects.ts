@@ -129,7 +129,7 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement, snip: Sni
   const tool: ObjectsTool = {
     id: 'objects',
     label: 'Media',
-    icon: 'media',
+    icon: 'scan',
     ui: { color: true, sizes: false },
     activate() {
       start();

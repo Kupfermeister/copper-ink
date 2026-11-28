@@ -19,7 +19,8 @@ function chip(into: HTMLElement, content: string | Node, title: string, active: 
   b.type = 'button';
   b.title = title;
   b.setAttribute('aria-label', title);
-  b.className = `pn-chip pn-lasso-mode pn-opt${active ? ' is-active' : ''} ${extra}`.trim();
+  const iconOnly = content instanceof SVGElement;
+  b.className = `pn-chip pn-lasso-mode pn-opt${iconOnly ? ' pn-icon-chip' : ''}${active ? ' is-active' : ''} ${extra}`.trim();
   b.append(content);
   b.addEventListener('pointerdown', (e) => e.preventDefault());
   b.addEventListener('mousedown', (e) => e.preventDefault());

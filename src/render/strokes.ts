@@ -1,7 +1,7 @@
 import type { Item, Rect, StrokeItem, Tip } from '../core/types.ts';
 import { strokeBeziers, strokePolyline } from '../core/ink/shape.ts';
 import { tracePath } from '../core/ink/spline.ts';
-import { GLOW_RING, HAZE_ALPHA, HAZE_STEPS, inkLayers, isGlowPaint, isHazeLayer, isNib, layerStyle } from '../core/paint.ts';
+import { GLOW_RING, inkLayers, isGlowPaint, isHazeLayer, isNib, layerStyle } from '../core/paint.ts';
 import type { Blend, StrokeSpec } from '../core/paint.ts';
 
 /**
@@ -130,19 +130,8 @@ export function paintShape(
   layer: Blend = 'normal',
 ): void {
   const { hex, width } = layerStyle(spec.color, spec.width, layer);
-  if (isHazeLayer(layer) && isGlowPaint(spec.color) && !shape.nib) {
-    // The haze fades out: nested lines from its full width down to the ring's, each adding a little more cover.
-    ctx.strokeStyle = hex;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    const a0 = ctx.globalAlpha;
-    const inner = spec.width * GLOW_RING;
-    for (let k = 0; k < HAZE_STEPS; k++) {
-      ctx.lineWidth = width - ((width - inner) * k) / HAZE_STEPS;
-      ctx.globalAlpha = a0 * HAZE_ALPHA;
-      ctx.stroke(shape.line);
-    }
-    ctx.globalAlpha = a0;
+  if (isHazeLayer(layer) && isGlowPaint(spec.color)) {
+    paintHaze(ctx, shape, hex, spec.width * GLOW_RING, width);
     return;
   }
   ctx.fillStyle = hex;
@@ -160,6 +149,32 @@ export function paintShape(
     ctx.lineWidth = Math.max(spec.tip?.thin ?? 0, 0.25);
   } else ctx.lineWidth = width;
   ctx.stroke(shape.line);
+}
+
+/**
+ * A glow's haze: ONE soft line, opaque at the ring and fading to nothing at `outer` wide. It is the blurred shadow of
+ * the ring-wide line; the line itself is drawn far off the canvas, so only its shadow lands (shadows are measured in
+ * device px, whatever the transform).
+ */
+export function paintHaze(ctx: CanvasRenderingContext2D, shape: StrokeShape, hex: string, inner: number, outer: number): void {
+  const m = ctx.getTransform();
+  const scale = Math.hypot(m.a, m.b) || 1;
+  const det = m.a * m.d - m.b * m.c;
+  if (!det) return;
+  const D = 1e5;
+  ctx.save();
+  // The user-space move that lands D device px to the left (undone by the shadow's offset).
+  ctx.translate((m.d * -D) / det, (-m.b * -D) / det);
+  ctx.shadowColor = hex;
+  ctx.shadowOffsetX = D;
+  ctx.shadowOffsetY = 0;
+  ctx.shadowBlur = Math.max(1, ((outer - inner) / 2) * scale);
+  ctx.strokeStyle = hex;
+  ctx.lineWidth = inner;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke(shape.line);
+  ctx.restore();
 }
 
 export const shapeCache = new WeakMap<StrokeItem, StrokeShape>();
