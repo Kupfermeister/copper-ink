@@ -81,7 +81,6 @@ export function buildOptionsMenu(ctx: ToolbarCtx, p: HTMLElement): void {
   sw.prepend(icon('bug', 18));
   dbg.append(sw, tag);
   left.append(dbg);
-  if (deps.openFiles) left.append(menuItem(closePopover, 'page', 'Notes and tabs', () => deps.openFiles?.()));
   left.append(
     section('Pages'),
     segmented<Orientation>(
@@ -94,11 +93,6 @@ export function buildOptionsMenu(ctx: ToolbarCtx, p: HTMLElement): void {
       (o) => deps.setOrientation(o),
     ),
     el('div', 'pn-menu-hint', 'Wide shows every page turned 90° to the left or right, to write on it in landscape. Nothing else turns.'),
-    // WINDOWED (experimental, v18)
-    toggle('Write inside the tab', s.windowed, (v) => {
-      closePopover();
-      set({ windowed: v });
-    }),
     section('Fingers'),
     toggle('One finger erases', s.fingerEraser, (v) => set({ fingerEraser: v })),
     toggle('One finger selects', s.fingerLasso, (v) => set({ fingerLasso: v })),

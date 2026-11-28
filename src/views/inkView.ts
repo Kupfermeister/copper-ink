@@ -7,7 +7,7 @@ import type { Settings } from '../settings/types.ts';
 import { decodeDoc } from '../storage/decode.ts';
 import { encodeDoc } from '../storage/encode.ts';
 import { InkFormatError } from '../storage/formatShared.ts';
-import type { BrowserFiles, BrowserFolder } from '../ui/browser.ts';
+import type { BrowserFiles, BrowserFolder } from '../ui/files.ts';
 import { createEditor, type EditorApi, type EditorHost } from './editor.ts';
 import type { PdfJs } from './pageMode/import.ts';
 import { buildPages, contentWidth, freePreview, renderError, renderPreview, type PreviewHost } from './inkView/preview.ts';
@@ -55,26 +55,14 @@ export class InkView extends TextFileView implements PreviewHost, SaveHost {
         if (leaf === this.leaf) {
           if (!this.editor && this.doc && this.shouldAutoOpen()) this.openEditor();
         } else if (this.editor) {
-          // WINDOWED: beside other panes the editor stays open, unless its tab got hidden or another ink note took
-          // over (two editors at once would hold twice the canvas memory iOS allows).
-          if (!this.plugin.settings.windowed || leaf?.view instanceof InkView) this.closeEditor(true);
+          // Beside other panes the editor stays open, unless its tab got hidden or another ink note took over (two
+          // editors at once would hold twice the canvas memory iOS allows).
+          if (leaf?.view instanceof InkView) this.closeEditor(true);
           // Obsidian hides a tab after the event: look once it settled.
           else window.setTimeout(() => {
             if (this.editor && !this.containerEl.isShown()) this.closeEditor(true);
           }, 50);
         }
-      }),
-    );
-    // WINDOWED (experimental, v18): switching it reopens an open editor in the other place, at the same view.
-    this.register(
-      this.plugin.onSettingsChange((patch) => {
-        if (!('windowed' in patch) || !this.editor) return;
-        // After the click that switched it (it may come from inside this editor).
-        window.setTimeout(() => {
-          if (!this.editor) return;
-          this.closeEditor(false);
-          this.openEditor();
-        }, 0);
       }),
     );
   }
@@ -322,11 +310,10 @@ export class InkView extends TextFileView implements PreviewHost, SaveHost {
       },
     };
     freePreview(this);
-    // WINDOWED (experimental, v18): inside the tab's content instead of over the whole window.
-    const windowed = plugin.settings.windowed;
-    host.windowed = windowed;
-    this.contentEl.toggleClass('pn-has-windowed', windowed);
-    this.editor = createEditor(windowed ? this.contentEl : document.body, this.doc, host);
+    // Always inside the tab's content (the full screen mode is gone; settings.windowed is kept but unused).
+    host.windowed = true;
+    this.contentEl.addClass('pn-has-windowed');
+    this.editor = createEditor(this.contentEl, this.doc, host);
     const remembered = this.file ? plugin.settings.views[this.file.path] : undefined;
     if (remembered) this.editor.setViewState({ x: remembered.x, y: remembered.y, zoom: remembered.zoom });
     return this.editor;

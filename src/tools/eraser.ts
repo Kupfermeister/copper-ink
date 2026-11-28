@@ -4,11 +4,11 @@ import { RemoveItemsCommand, ReplaceItemsCommand } from '../core/commands/ink.ts
 import { newId } from '../core/doc.ts';
 import { inflateRect } from '../core/geometry.ts';
 import { cutPoints, strokeHitsCapsule } from '../core/ink/capsule.ts';
-import { cutFill } from '../core/ink/fillCut.ts';
+import { ARC_STEPS, cutFill } from '../core/ink/fillCut.ts';
 import { fitKnots } from '../core/ink/fit.ts';
 import { computeStrokeBBox, strokePolyline } from '../core/ink/shape.ts';
 import { locate, pageOrigin, pageRect } from '../core/layout.ts';
-import { blendOf } from '../core/paint.ts';
+import { blendOf, inkLayers, inkWidth } from '../core/paint.ts';
 import { paintShape, polylineShape } from '../render/strokes.ts';
 import { FadeInk } from './eraser/fade.ts';
 import { fitTolerance } from './pen/fitting.ts';
@@ -30,6 +30,7 @@ export class CutInk implements LiveInk {
   readonly stroke: StrokeItem;
   changed: boolean;
   readonly layer: InkLayer;
+  readonly layers: readonly InkLayer[];
   pieces: number[][];
   readonly world: Rect;
 
@@ -40,6 +41,7 @@ export class CutInk implements LiveInk {
     this.stroke = stroke;
     this.changed = true;
     this.layer = blendOf(stroke.color);
+    this.layers = inkLayers(stroke.color);
     this.pieces = [Array.from(strokePolyline(stroke))];
     const b = stroke.bbox;
     this.world = { x: b.x + origin.x, y: b.y + origin.y, w: b.w, h: b.h };
@@ -63,7 +65,7 @@ export class CutInk implements LiveInk {
     return this.world;
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, _vp?: unknown, layer: InkLayer = this.layer): void {
     if (this.clip) {
       ctx.beginPath();
       ctx.rect(this.clip.x, this.clip.y, this.clip.w, this.clip.h);
@@ -71,8 +73,15 @@ export class CutInk implements LiveInk {
     }
     ctx.translate(this.origin.x, this.origin.y);
     for (const p of this.pieces)
-      paintShape(ctx, polylineShape(p, p.length / 2, this.stroke, this.stroke.brush === 'fill'), this.stroke);
+      paintShape(ctx, polylineShape(p, p.length / 2, this.stroke, this.stroke.brush === 'fill'), this.stroke, 1, layer);
   }
+}
+
+/** Length of a flat xy polyline (a closed fill outline: its perimeter). */
+export function pieceLength(p: readonly number[]): number {
+  let d = 0;
+  for (let i = 2; i < p.length; i += 2) d += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+  return d;
 }
 
 interface Candidate {
@@ -104,6 +113,10 @@ export function createEraserTool(ctx: ToolContext): Tool {
   let mode: 'object' | 'precise' = 'object';
   /** The tip erases highlighter ink only. */
   let markersOnly = false;
+  /** Precise tips: leftover pieces at most this long (screen px) go with the eraser. */
+  let crumbsPx = 0;
+  /** Precise tips: points per turn of the outline a fill gets round the eraser. */
+  let fillSteps = ARC_STEPS;
   let unsubRing: Unsub | null = null;
 
   const radius = (): number => ctx.toolSettings('eraser').size / ctx.vp.zoom;
@@ -173,7 +186,7 @@ export function createEraserTool(ctx: ToolContext): Tool {
       let hit = false;
       for (const piece of cut ? cut.pieces : [Array.from(strokePolyline(s))]) {
         // A fill keeps outlines that go round the eraser (cut through, it falls apart into fills); lines into pieces.
-        const parts = s.brush === 'fill' ? cutFill(piece, la, lb, reach) : cutPoints(piece, la, lb, reach);
+        const parts = s.brush === 'fill' ? cutFill(piece, la, lb, reach, fillSteps) : cutPoints(piece, la, lb, reach);
         if (parts) {
           hit = true;
           next.push(...parts);
@@ -186,7 +199,8 @@ export function createEraserTool(ctx: ToolContext): Tool {
           ctx.renderer.addLive(cut);
           changed = true;
         }
-        cut.pieces = next.filter((p) => p.length > 2 || s.knots.length === 2);
+        const crumb = crumbsPx / ctx.vp.zoom;
+        cut.pieces = next.filter((p) => (p.length > 2 || s.knots.length === 2) && (crumb <= 0 || pieceLength(p) > crumb));
         cut.touch();
       }
     }
@@ -228,7 +242,7 @@ export function createEraserTool(ctx: ToolContext): Tool {
       id: index === 0 ? s.id : newId(),
       knots: fit.knots,
       corners: fit.corners,
-      bbox: computeStrokeBBox(fit.knots, fit.corners, s.width),
+      bbox: computeStrokeBBox(fit.knots, fit.corners, inkWidth(s.color, s.width)),
     };
   }
 
@@ -261,6 +275,8 @@ export function createEraserTool(ctx: ToolContext): Tool {
       active = true;
       mode = ctx.toolSettings('eraser').eraseMode === 'precise' ? 'precise' : 'object';
       markersOnly = ctx.toolSettings('eraser').eraseMarkers === true;
+      crumbsPx = ctx.toolSettings('eraser').eraseCrumbs ?? 0;
+      fillSteps = ctx.toolSettings('eraser').eraseFillSteps ?? ARC_STEPS;
       unsubRing = ctx.renderer.addOverlay(ring);
       feed(pts);
     },

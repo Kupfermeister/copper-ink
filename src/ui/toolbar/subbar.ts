@@ -1,5 +1,5 @@
-import { parsePaint } from '../../core/paint.ts';
 import { AUTO_INK, themeOf } from '../../core/theme.ts';
+import { icon } from '../../tools/kit/icons.ts';
 import { colorSource, DEFAULT_INK_TOOLS, SIZE_RANGE } from '../../tools/builtin.ts';
 import type { ToolId } from '../../tools/tool.ts';
 import { button, el, pressable } from './controls.ts';
@@ -12,6 +12,7 @@ import {
   buildLassoMenu,
   buildTipMenu,
   isCurrentTip,
+  styleTipPreview,
   tipLabel,
   useTip,
 } from './toolPopover.ts';
@@ -156,19 +157,11 @@ export function createSubbar(ctx: ToolbarCtx): Subbar {
     if (showColor && ts && colorsPr) {
       colorsPr.colors.forEach((c, i) => {
         const selected = c === ts.color;
-        const paint = parsePaint(c);
-        const blend = paint.ring
-          ? ', glow'
-          : paint.overlay
-            ? ', overlay'
-            : paint.blend === 'normal'
-              ? ''
-              : `, ${paint.blend}`;
         // The first pen color follows the page: it has nothing to edit.
         const auto = i === 0 && DEFAULT_INK_TOOLS.has(src) && c === AUTO_INK;
         const hit = pressable(
           `pn-swatch-hit${selected ? ` is-active${auto ? '' : ' pn-editable'}` : ''}`,
-          auto ? 'Default ink' : selected ? `Edit color${blend}` : `Color ${paint.hex}${blend}`,
+          auto ? 'Default ink' : selected ? 'Edit color' : `Color ${c}`,
           () => {
             if (justDragged) return;
             deps.onColor?.(c);
@@ -180,18 +173,12 @@ export function createSubbar(ctx: ToolbarCtx): Subbar {
         hit.dataset.pk = `c:${i}`;
         if (i > 0) {
           hit.style.touchAction = 'none';
-          dragToReorder(hit, id, i, paint.hex);
+          dragToReorder(hit, id, i, c);
         }
         const dot = el('div', `pn-btn pn-swatch${selected ? ' is-active' : ''}`);
-        dot.style.backgroundColor = auto ? themeOf(deps.doc.getPage(deps.currentPageId())).ink : paint.hex;
+        dot.style.backgroundColor = auto ? themeOf(deps.doc.getPage(deps.currentPageId())).ink : c;
         // The page-following ink morphs when the page under the view changes paper (Toolbar.refresh).
         if (auto) dot.dataset.auto = '';
-        // A glow color: its core in the middle, the ring round it.
-        if (paint.ring) {
-          dot.dataset.glow = '';
-          dot.style.background = `radial-gradient(circle closest-side, ${paint.hex} 0 52%, ${paint.ring} 60% 100%)`;
-        }
-        if (paint.blend !== 'normal') dot.dataset.blend = paint.blend;
         hit.append(dot);
         swatches.append(hit);
       });
@@ -212,7 +199,14 @@ export function createSubbar(ctx: ToolbarCtx): Subbar {
               : useTip(ctx, id, t),
         );
         b.dataset.pk = `s:${i}`;
-        if (id === 'eraser') b.dataset.erase = t.erase ?? 'object';
+        if (id === 'eraser') {
+          b.dataset.erase = t.erase ?? 'object';
+          // Marker-only tips look like a marker stroke, so they are told apart from the ones erasing everything.
+          b.toggleAttribute('data-markers', !!t.markers);
+        } else {
+          const tc = ts.color === AUTO_INK ? themeOf(deps.doc.getPage(deps.currentPageId())).ink : ts.color;
+          styleTipPreview(b, t, tc);
+        }
         for (const [k, v] of Object.entries(tipVars(t, max, 24, range))) b.style.setProperty(k, v);
         // The size itself, small in the corner: tips that look alike can still be told apart. Its own element, since
         // ::before is the editable chevron of the selected tip (sharing it bent the number).
@@ -221,10 +215,10 @@ export function createSubbar(ctx: ToolbarCtx): Subbar {
       });
       sizes.append(button('pn-add', 'Add tip', 'plus', () => ctx.asDraft(id, () => addTip(ctx, id))));
     }
-    if (id === 'objects' || id === 'image') deps.objectOptions.build(sizes);
+    if (id === 'objects') deps.objectOptions.build(sizes);
     if (id === 'lasso') {
       const lasso = deps.settings().lasso;
-      for (const [mode, label, hint] of LASSO_MODES) {
+      for (const [mode, label, hint, ic] of LASSO_MODES) {
         const on = lasso.mode === mode;
         const text = mode === 'threshold' ? `${label} ${Math.round(lasso.threshold * 100)}%` : label;
         const chip = pressable(
@@ -240,7 +234,9 @@ export function createSubbar(ctx: ToolbarCtx): Subbar {
           },
         );
         chip.dataset.pk = `l:${mode === 'threshold' ? 't' : mode}`;
-        chip.textContent = text;
+        chip.append(icon(ic, 18));
+        if (mode === 'threshold') chip.append(el('span', 'pn-chip-num', `${Math.round(lasso.threshold * 100)}%`));
+        chip.setAttribute('aria-label', text);
         sizes.append(chip);
       }
     }

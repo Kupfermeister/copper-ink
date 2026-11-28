@@ -30,6 +30,19 @@ export interface NotesSettings {
   pageModeAt: number;
   /** WINDOWED (experimental, v18): the editor sits inside its Obsidian tab instead of covering the whole window. */
   windowed: boolean;
+  /** Page looks made in the paper sheet (Light and Dark are built in). */
+  paperProfiles: PaperProfile[];
+}
+
+/** A page look the user made (page mode's paper sheet): same fields as the core PageTheme, plus a name. */
+export interface PaperProfile {
+  name: string;
+  paper: string;
+  /** CSS color of lines, grid and dots. */
+  accent: string;
+  /** The page-following first pen color. */
+  ink: string;
+  overlay: 'multiply' | 'add';
 }
 
 /* ---------- Input section ---------- */
@@ -98,6 +111,8 @@ export type BuiltinToolId = 'pen' | 'feather' | 'glow' | 'highlighter' | 'fill' 
 export type SettingsToolId = BuiltinToolId | (string & {});
 
 export type EraseMode = 'object' | 'precise';
+/** How a pen tip lays its color down: covering (solid), see-through like a marker (overlay), or glowing. */
+export type InkType = 'normal' | 'overlay' | 'glow';
 
 /** Pen tip geometry stored with a tool. Same shape as the core stroke Tip. */
 export interface ToolTip {
@@ -106,6 +121,10 @@ export interface ToolTip {
   angle: number;
   thin: number;
   follow: boolean;
+  /** How the color goes down (absent = solid). */
+  ink?: InkType;
+  /** Glow tips: the core color (short "#rgb"); the palette color is the ring. */
+  core?: string;
 }
 
 export interface ToolSettings {
@@ -118,6 +137,10 @@ export interface ToolSettings {
   eraseMode?: EraseMode;
   /** Eraser: erases highlighter ink only. */
   eraseMarkers?: boolean;
+  /** Precise eraser: leftover pieces at most this long (screen px) are erased too. */
+  eraseCrumbs?: number;
+  /** Precise eraser: points per turn of the outline a fill gets round the eraser (higher = rounder). */
+  eraseFillSteps?: number;
   /** The former glow pen's core color (v21); v22 folds the glow pen into the ballpoint's glow colors. */
   inner?: string;
 }
@@ -128,10 +151,18 @@ export interface TipPreset {
   size: number;
   thin: number;
   angle: number;
+  /** Pen tips: how the color goes down (absent = solid). */
+  ink?: InkType;
+  /** Glow tips: the core color (short "#rgb"). */
+  core?: string;
   /** Eraser tips only. */
   erase?: EraseMode;
   /** Eraser tips only: erase highlighter ink only. */
   markers?: boolean;
+  /** Precise eraser tips: leftover pieces at most this long (screen px) are erased too. */
+  crumbs?: number;
+  /** Precise eraser tips: points per turn of a cut fill's new outline. */
+  fillSteps?: number;
 }
 
 export interface ToolPresets {
@@ -169,7 +200,7 @@ export interface DebugSettings {
 /* ---------- Whole settings ---------- */
 
 export interface Settings extends NotesSettings, InputSettings, InkSettings, ToolsSettings, DebugSettings {
-  /** Bumped when stored settings need migrating (current: 16). */
+  /** Bumped when stored settings need migrating (current: 23). */
   settingsVersion: number;
 }
 

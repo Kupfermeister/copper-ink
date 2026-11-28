@@ -2,7 +2,7 @@
 import type { LiveStroke, Sample } from '../../core/ink/liveStroke.ts';
 import { strokeBeziers } from '../../core/ink/shape.ts';
 import { flattenBeziers } from '../../core/ink/spline.ts';
-import { blendOf, isNib, type Blend, type StrokeSpec } from '../../core/paint.ts';
+import { blendOf, inkLayers, inkWidth, isNib, type Blend, type StrokeSpec } from '../../core/paint.ts';
 import type { LiveInk, Point, Rect, StrokeItem } from '../../core/types.ts';
 import type { StrokeTuning } from '../../settings/types.ts';
 import { appendPolyline, paintItem, paintShape, polylineShape } from '../../render/strokes.ts';
@@ -75,6 +75,7 @@ type InkState = 'drawing' | 'morph' | 'done';
  */
 export class StrokeInk implements LiveInk {
   readonly layer: Blend;
+  readonly layers: readonly Blend[];
   state: InkState = 'drawing';
   item: StrokeItem | null = null;
   private line = new Path2D();
@@ -103,7 +104,10 @@ export class StrokeInk implements LiveInk {
     private readonly onDone: () => void,
   ) {
     this.layer = blendOf(spec.color);
-    const extent = isNib(spec) ? spec.width / 2 + Math.max(spec.tip?.thin ?? 0, 0.25) : spec.width / 2;
+    this.layers = inkLayers(spec.color);
+    const extent = isNib(spec)
+      ? spec.width / 2 + Math.max(spec.tip?.thin ?? 0, 0.25)
+      : inkWidth(spec.color, spec.width) / 2;
     this.pad = extent + 2 / zoom;
   }
 
@@ -249,7 +253,7 @@ export class StrokeInk implements LiveInk {
     return this.all;
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, _vp?: unknown, layer: Blend = this.layer): void {
     if (this.clip) {
       ctx.beginPath();
       ctx.rect(this.clip.x, this.clip.y, this.clip.w, this.clip.h);
@@ -258,7 +262,7 @@ export class StrokeInk implements LiveInk {
     ctx.translate(this.origin.x, this.origin.y);
     const spec = this.spec;
     if (this.state === 'done' && this.item) {
-      paintItem(ctx, this.item);
+      paintItem(ctx, this.item, layer);
       return;
     }
     // The fill brush is drawn as a pen line (closed into a shape while morphing).
@@ -266,12 +270,12 @@ export class StrokeInk implements LiveInk {
     if (this.state === 'morph') {
       const count = this.cur.length / 2;
       const shape = polylineShape(this.cur, count, paint, spec.brush === 'fill');
-      paintShape(ctx, shape, paint, this.e);
+      paintShape(ctx, shape, paint, this.e, layer);
       return;
     }
     const shape = isNib(paint)
       ? polylineShape(this.tail, this.tail.length / 2, paint)
       : polylineShape(this.tail, this.tail.length / 2, paint, false, this.line);
-    paintShape(ctx, shape, paint);
+    paintShape(ctx, shape, paint, 1, layer);
   }
 }

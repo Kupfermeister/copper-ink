@@ -30,6 +30,12 @@ export const MAX_RECTS = 6;
 export const DIRTY_FLASH_MS = 350;
 /** Quiet time after the last change before tiles are prefetched. */
 export const IDLE_MS = 150;
+/**
+ * Zoomed out below this share of the fit-to-width zoom, pages are shown from their page pictures only: sharp tiles of many
+ * pages at once cost more than a frame, and are freed (memory). FAR_LEAVE is the way back in (no flicker at the edge).
+ */
+export const FAR_ENTER = 0.45;
+export const FAR_LEAVE = 0.55;
 
 /**
  * Three canvases: compose (tiles of the whole scene, drawn by the tile cache), patch (exact redraws of changed areas
@@ -76,6 +82,7 @@ export function createRenderer(
   let ry = NaN;
   let rz = NaN;
   const turnOf = (): number => (vp.turned ? (vp.turnedRight ? 2 : 1) : 0);
+  let farOut = false;
   let turned = turnOf();
   const flashes: DirtyFlash[] = [];
   const queue: DirtyRect[] = [];
@@ -242,7 +249,17 @@ export function createRenderer(
       patchLayer.clear();
     }
     const moved = vp.x !== rx || vp.y !== ry || vp.zoom !== rz;
-    const prefetch = !interacting && lives.length === 0 && now - lastChange >= IDLE_MS;
+    if (doc.layout === 'pages' && vp.width > 0) {
+      const share = vp.zoom / vp.fitZoom();
+      const far = farOut ? share < FAR_LEAVE : share < FAR_ENTER;
+      if (far !== farOut) {
+        farOut = far;
+        // Their memory goes back; the backups show the pages meanwhile.
+        if (far) tiles.reset();
+        composeDirty = true;
+      }
+    }
+    const prefetch = !interacting && lives.length === 0 && now - lastChange >= IDLE_MS && !farOut;
     tiles.setView({
       x: vp.x,
       y: vp.y,
@@ -265,9 +282,11 @@ export function createRenderer(
     const busy = interacting || lives.length > 0;
     const t0 = performance.now();
     if (base.work(t0 + (busy ? 2 : 4), busy)) composeDirty = true;
-    tiles.work(performance.now() + (busy ? 3 : 6));
-    if (tiles.lastMade > 0) composeDirty = true;
-    if (tiles.needsFrames(now)) composeDirty = true;
+    if (!farOut) {
+      tiles.work(performance.now() + (busy ? 3 : 6));
+      if (tiles.lastMade > 0) composeDirty = true;
+    }
+    if (!farOut && tiles.needsFrames(now)) composeDirty = true;
     if (debug.enabled) debug.sample('render.full', performance.now() - t0);
     if (composeDirty) composeTiles(now);
     if (queue.length > 0) {
@@ -291,7 +310,7 @@ export function createRenderer(
     }
     if (overlayDirty || flashes.length > 0) drawOverlay(now);
     if (
-      tiles.needsFrames(now) ||
+      (!farOut && tiles.needsFrames(now)) ||
       (base.pending() && !interacting && lives.length === 0) ||
       patched.length > 0 ||
       queue.length > 0 ||

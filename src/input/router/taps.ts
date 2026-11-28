@@ -58,7 +58,8 @@ export function endGesture(c: RouterCtx, t: number, aborted: boolean): void {
   st.lastGesture = g;
   let tapped = !1;
   // Once the view moved noticeably it was a pan, not a tap: putting the view back made the page jump back.
-  const still = mode === 'pending' || (g.panDist < TAP_STILL_MOVE && Math.abs(c.vp.get().zoom / g.startView.zoom - 1) < 0.03);
+  // A zoom of a few percent or a short drag is already a gesture: counting it as a tap snapped the view back on release.
+  const still = mode === 'pending' || (g.panDist < TAP_STILL_MOVE && Math.abs(c.vp.get().zoom / g.startView.zoom - 1) < 0.01);
   if (tap && tap.valid && still && !aborted && t - tap.t0 <= TAP_MAX_MS) {
     const n = tap.maxN;
     if (

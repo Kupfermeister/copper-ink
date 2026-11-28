@@ -20,8 +20,15 @@ export const BASE_NEIGHBOURS = 1;
 /** Pixel cap of one backup, and of all backups together. */
 export const BACKUP_MAX_PX = 3.5e5;
 export const BACKUP_TOTAL_PX = 8e6;
-/** Pixels painted per band (one drawScene call). */
+/** Most pixels painted per band (one drawScene call). */
 const BAND_PX = 4e5;
+/**
+ * A band is sized so it takes about this long (ms) by the time the last bands of this picture took: heavy pages are
+ * painted in thin slices, so no single slice stalls a frame. While the view moves the slices are thinner still.
+ */
+const BAND_MS = 6;
+const BAND_MS_MOVING = 1.5;
+const MIN_ROWS = 4;
 /** A sharp picture is redrawn at a new scale only when it is off by more than this ratio. */
 const RESCALE_RATIO = 1.5;
 
@@ -38,6 +45,8 @@ interface Raster {
   row: number;
   /** Small world rects changed since `c` was painted. */
   dirty: Rect[];
+  /** Measured cost of painting this picture, ms per 1000 device px (starts with a guess). */
+  msPerKpx: number;
   /** The whole picture needs painting again (content changed widely, or a page image loaded). */
   redo: boolean;
 }
@@ -84,7 +93,7 @@ export function createPageBase(h: BaseHost) {
     if (!r) return;
     const b = set.get(id);
     if (!b) {
-      set.set(id, { id, r, s, c: null, next: null, nextS: s, row: 0, dirty: [], redo: true });
+      set.set(id, { id, r, s, c: null, next: null, nextS: s, row: 0, dirty: [], redo: true, msPerKpx: 0.1 });
       return;
     }
     b.r = r;
@@ -138,7 +147,7 @@ export function createPageBase(h: BaseHost) {
   }
 
   /** One step of work on a picture; returns whether the picture on screen changed. */
-  function step(b: Raster): boolean {
+  function step(b: Raster, moving: boolean): boolean {
     if (b.redo && !b.next) {
       const W = Math.max(1, Math.ceil(b.r.w * b.s));
       const H = Math.max(1, Math.ceil(b.r.h * b.s));
@@ -152,10 +161,15 @@ export function createPageBase(h: BaseHost) {
     }
     if (b.next) {
       const W = b.next.width;
-      const rows = Math.max(16, Math.floor(BAND_PX / W));
+      const want = ((moving ? BAND_MS_MOVING : BAND_MS) / Math.max(1e-4, b.msPerKpx)) * 1000;
+      const rows = Math.max(MIN_ROWS, Math.floor(Math.min(BAND_PX, want) / W));
       const y = b.row;
       const hgt = Math.min(rows, b.next.height - y);
+      const t0 = performance.now();
       paintRect(b.next, b.r, b.nextS, { x: 0, y, w: W, h: hgt });
+      const ms = performance.now() - t0;
+      // Cost per pixel, smoothed (bands differ: a slice of margin is cheaper than one full of writing).
+      b.msPerKpx = b.msPerKpx * 0.5 + ((ms / Math.max(1, W * hgt)) * 1000) * 0.5;
       b.row += hgt;
       if (b.row < b.next.height) return false;
       if (b.c) b.c.width = b.c.height = 0;
@@ -203,7 +217,7 @@ export function createPageBase(h: BaseHost) {
       for (const b of order()) {
         if (performance.now() >= deadline) break;
         if (interacting && (b.c || sharp.get(b.id) === b)) continue;
-        while (busy(b) && performance.now() < deadline) if (step(b)) changed = true;
+        while (busy(b) && performance.now() < deadline) if (step(b, interacting)) changed = true;
       }
       if (!this.pending()) freeScratch(scratch);
       return changed;

@@ -1,18 +1,12 @@
-import type { GestureAction, LassoMode, TipPreset } from '../../settings/types.ts';
+import type { GestureAction, InkType, LassoMode, TipPreset } from '../../settings/types.ts';
+import type { IconName } from '../../tools/kit/icons.ts';
 
-/** How a color paints: solid, as an overlay, or (ballpoint only) as a glow. */
-export type ColorType = 'normal' | 'overlay' | 'glow';
-
-export const COLOR_TYPES: [ColorType, string][] = [
-  ['normal', 'Solid'],
-  ['overlay', 'Overlay'],
+/** How a tip lays its color down (the ballpoint also glows). */
+export const INK_TYPES: [InkType, IconName, string][] = [
+  ['normal', 'solid', 'Solid'],
+  ['overlay', 'highlighter', 'Overlay'],
 ];
-
-/** The ballpoint's color types. */
-export const PEN_COLOR_TYPES: [ColorType, string][] = [...COLOR_TYPES, ['glow', 'Glow']];
-
-/** Ring a new glow color gets when its core is too light to be the ring itself. */
-export const DEFAULT_GLOW_RING = '#8b5cf6';
+export const PEN_INK_TYPES: [InkType, IconName, string][] = [...INK_TYPES, ['glow', 'glow', 'Glow']];
 
 export const GESTURES: [GestureAction, string][] = [
   ['undo', 'Undo'],
@@ -23,10 +17,10 @@ export const GESTURES: [GestureAction, string][] = [
   ['none', 'Nothing'],
 ];
 
-export const LASSO_MODES: [LassoMode, string, string][] = [
-  ['touch', 'Touching', 'Selects every stroke the loop touches, even slightly.'],
-  ['threshold', 'Partly', 'Selects strokes that are partly inside the loop. Tap again to set how much.'],
-  ['contain', 'Inside', 'Selects only strokes completely inside the loop.'],
+export const LASSO_MODES: [LassoMode, string, string, IconName][] = [
+  ['touch', 'Touching', 'Selects every stroke the loop touches, even slightly.', 'lassoTouch'],
+  ['threshold', 'Partly', 'Selects strokes that are partly inside the loop. Tap again to set how much.', 'lassoPartly'],
+  ['contain', 'Inside', 'Selects only strokes completely inside the loop.', 'lassoInside'],
 ];
 
 /** CSS variables that draw a tip preview (see .pn-tipdot): a ball, or a chisel as a rotated rectangle / line. */

@@ -67,12 +67,5 @@ export const notesSection: SettingsSection<keyof NotesSettings> = {
       name: 'Open in writing mode',
       options: { mobile: 'On iPad/iPhone', always: 'Always', never: 'Never (tap Edit)' },
     },
-    // WINDOWED (experimental, v18)
-    {
-      kind: 'toggle',
-      key: 'windowed',
-      name: 'Write inside the tab',
-      desc: 'On (default): the editor is a normal Obsidian tab, with the sidebars and other tabs around it. Off: full screen.',
-    },
   ],
 };

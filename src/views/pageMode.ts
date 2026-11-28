@@ -32,6 +32,7 @@ export interface PageModeDeps {
   host: PageModeHost;
   fx: () => UndoFx;
   settings: () => Settings;
+  updateSettings: (patch: Partial<Settings>) => void;
   /** Where the page actions go (the toolbar). */
   slot: HTMLElement;
   /** Page mode is about to go on or off. */

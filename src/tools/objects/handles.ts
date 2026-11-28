@@ -10,7 +10,8 @@ export const HANDLE_PX = 22;
 export const MIN_OBJECT_SIZE = 16;
 export const OBJECTS_ACCENT = '59, 130, 246';
 
-export type ObjectsMode = 'objects' | 'image';
+/** The media tool's brushes: pick and edit media, add text where tapped, or drag out a screenshot. */
+export type MediaBrush = 'cursor' | 'text' | 'snip';
 
 export interface ObjectSelection {
   pageId: string;
@@ -52,9 +53,9 @@ export interface ObjectsEnv {
   drag: ObjectDrag | null;
   unsubOverlay: Unsub | null;
   editor: TextEditorState | null;
-  mode: ObjectsMode;
-  /** Going from one of the two tools to the other keeps the selection. */
-  keeping: boolean;
+  brush: MediaBrush;
+  /** The toolbar shows the list of fonts. */
+  fontsOpen: boolean;
   W(): number;
   H(): number;
   current(): { page: Page; o: PageObject } | null;
@@ -63,8 +64,6 @@ export interface ObjectsEnv {
   /** Redraws the overlay and tells the toolbar. */
   changed(): void;
   select(sel: ObjectSelection | null): void;
-  /** Touching an object of the other kind brings its tool. */
-  bringTool(id: ObjectsMode): void;
 }
 
 /** Real text height, so the box hugs the text. */

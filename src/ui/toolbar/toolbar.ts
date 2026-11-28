@@ -2,11 +2,10 @@ import type { InkDoc } from '../../core/types.ts';
 import type { Orientation, Settings, ToolPresets, ToolSettings } from '../../settings/types.ts';
 import { themeOf } from '../../core/theme.ts';
 import { colorSource } from '../../tools/builtin.ts';
-import { icon } from '../../tools/kit/icons.ts';
 import type { ToolRegistry } from '../../tools/registry.ts';
 import type { History, ToolId, Viewport } from '../../tools/tool.ts';
 import { toLocalRect } from '../orient.ts';
-import { button, cap, el, pressable } from './controls.ts';
+import { button, cap, el } from './controls.ts';
 import { buildOptionsMenu } from './menuPopover.ts';
 import { createMorph } from './morph.ts';
 import { createSubbar } from './subbar.ts';
@@ -20,7 +19,6 @@ export interface ToolbarDeps {
   updateSettings: (patch: Partial<Settings>) => void;
   platform?: unknown;
   title: string;
-  onBack: () => void;
   onUndo: () => void;
   onRedo: () => void;
   /** Turns the page a quarter turn. */
@@ -32,7 +30,6 @@ export interface ToolbarDeps {
   /** A color was picked (lets the lasso recolor its selection). */
   onColor?: ((color: string) => void) | undefined;
   /** Opens the notes and tabs browser. */
-  openFiles?: (() => void) | undefined;
   /** What the text / image tool shows in the second row. */
   objectOptions: { key: () => string; build: (into: HTMLElement) => void };
   /** Starts adding an image to the current page. */
@@ -81,8 +78,6 @@ export interface ToolbarCtx {
 export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
   const { registry, history } = deps;
   const bar = el('div', 'pn-topbar');
-  const back = pressable('pn-btn pn-back pn-glass', 'Back', deps.onBack);
-  back.append(icon('back'), el('div', 'pn-back-title', deps.title));
   const main = el('div', 'pn-toolbar pn-glass');
   const scroller = el('div', 'pn-toolbar-scroll');
   const toolsG = el('div', 'pn-group');
@@ -105,13 +100,13 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
   subScroll.append(swatchG, el('div', 'pn-sep pn-sub-sep'), sizeG);
   sub.append(subScroll);
   const corner = el('div', 'pn-topbar-spacer pn-topbar-corner');
-  bar.append(back, main, corner, sub);
+  // The editor always sits in its Obsidian tab: the tab itself goes back, so there is no back button.
+  bar.append(main, corner, sub);
   root.append(bar);
   for (const tool of registry.list()) {
     const b = button('pn-tool', tool.label, tool.icon, () => {
       if (registry.active().id !== tool.id) registry.setActive(tool.id);
       else react(tool.id);
-      if (tool.id === 'image') deps.addImage();
     });
     b.dataset.tool = tool.id;
     toolsG.append(b);
@@ -296,7 +291,7 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
       presets()[active.id],
       presets()[colorSource(active.id)],
       deps.settings().lasso,
-      active.id === 'objects' || active.id === 'image' ? deps.objectOptions.key() : '',
+      active.id === 'objects' ? deps.objectOptions.key() : '',
     ]);
     if (next !== key) {
       key = next;

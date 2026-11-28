@@ -4,8 +4,8 @@ import type { Point } from '../types.ts';
 import { pointSegDistSq } from '../geometry.ts';
 import { cutPoints } from './capsule.ts';
 
-/** Points per full turn of an eraser arc. */
-const ARC_STEPS = 32;
+/** Points per full turn of an eraser arc (the default; the precise eraser tip may set its own). */
+export const ARC_STEPS = 32;
 const TAU = Math.PI * 2;
 
 /** Twice the signed area of a closed flat xy ring. */
@@ -36,7 +36,13 @@ function edgeAt(m: Point, t: number, a: Point, b: Point, reach: number): [number
  * as outlines (the parts outside the eraser joined along its edge; several when the cut goes right through), [] when
  * nothing is left, or null when untouched.
  */
-export function cutFill(ring: ArrayLike<number>, a: Point, b: Point, reach: number): number[][] | null {
+export function cutFill(
+  ring: ArrayLike<number>,
+  a: Point,
+  b: Point,
+  reach: number,
+  arcSteps = ARC_STEPS,
+): number[][] | null {
   const n = ring.length >> 1;
   if (n < 3) return cutPoints(ring, a, b, reach) ? [] : null;
   // Closed: the last point joins the first.
@@ -82,7 +88,7 @@ export function cutFill(ring: ArrayLike<number>, a: Point, b: Point, reach: numb
           next = j;
         }
       }
-      const steps = Math.ceil((best / TAU) * ARC_STEPS);
+      const steps = Math.ceil((best / TAU) * arcSteps);
       for (let k = 1; k < steps; k++) res.push(...edgeAt(m, te + (dir * best * k) / steps, a, b, reach));
       i = next;
     }

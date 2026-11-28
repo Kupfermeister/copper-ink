@@ -1,0 +1,143 @@
+/* v23 controls: icon choices, tip previews by ink type, media brushes, paper profiles, page actions as icons. */
+
+/* Choices shown as an icon with a small caption. */
+.pn-editor .pn-icon-row .pn-paper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0 5px;
+}
+.pn-editor .pn-icon-row-label {
+  font-size: 10.5px;
+  line-height: 1.1;
+  color: var(--pn-muted);
+}
+.pn-editor .pn-icon-row .pn-paper.is-active .pn-icon-row-label {
+  color: inherit;
+}
+
+/* Tip previews in the color they draw with: solid = with a black edge, overlay = see-through, glow = glowing. */
+.pn-editor .pn-tipbtn[data-ink]::after,
+.pn-editor .pn-tipbig[data-ink]::after {
+  background: var(--tip-color, var(--pn-fg));
+}
+.pn-editor .pn-tipbtn[data-ink="normal"]::after,
+.pn-editor .pn-tipbig[data-ink="normal"]::after {
+  box-shadow: 0 0 0 1.5px #000;
+}
+.pn-editor .pn-tipbtn[data-ink="overlay"]::after,
+.pn-editor .pn-tipbig[data-ink="overlay"]::after {
+  opacity: 0.45;
+}
+.pn-editor .pn-tipbtn[data-ink="glow"]::after,
+.pn-editor .pn-tipbig[data-ink="glow"]::after {
+  background: var(--tip-core, #fff);
+  box-shadow:
+    0 0 0 calc(var(--w, 10px) * 0.25) var(--tip-color, var(--pn-accent)),
+    0 0 calc(var(--w, 10px) * 0.6) calc(var(--w, 10px) * 0.4) color-mix(in srgb, var(--tip-color, var(--pn-accent)) 55%, transparent);
+}
+.pn-editor .pn-tipbtn[data-ink="glow"]::after {
+  transform: scale(0.6);
+}
+
+/* Eraser tips for markers only look like a marker stroke. */
+.pn-editor .pn-tipbtn[data-markers]::after,
+.pn-editor .pn-tipbig[data-markers]::after {
+  border-radius: 3px;
+  background: rgba(238, 187, 0, 0.55);
+  box-shadow: inset 0 0 0 1.5px rgba(160, 120, 0, 0.8);
+}
+.pn-editor .pn-tipbtn[data-markers][data-erase="precise"]::after,
+.pn-editor .pn-tipbig[data-markers][data-erase="precise"]::after {
+  background:
+    radial-gradient(circle, rgba(160, 120, 0, 0.9) 0 1.5px, transparent 2px),
+    rgba(238, 187, 0, 0.55);
+  border: none;
+}
+
+/* Lasso modes as icons. */
+.pn-editor .pn-lasso-mode .pn-icon {
+  flex: none;
+}
+.pn-editor .pn-chip-num {
+  margin-left: 3px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Media brushes: an icon with a "+". */
+.pn-editor .pn-plus-icon {
+  position: relative;
+  display: inline-flex;
+}
+.pn-editor .pn-plus-badge {
+  position: absolute;
+  right: -6px;
+  top: -5px;
+  font: 700 12px/1 var(--font-interface, system-ui, sans-serif);
+}
+.pn-editor .pn-opt-font {
+  white-space: nowrap;
+}
+
+/* Paper profiles: the page color, a line in its line color and an "A" in its ink. */
+.pn-editor .pn-profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 4px 8px;
+}
+.pn-editor .pn-profile {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--pn-line);
+  overflow: hidden;
+}
+.pn-editor .pn-profile.is-active {
+  box-shadow:
+    inset 0 0 0 1px var(--pn-line),
+    0 0 0 2.5px var(--pn-accent);
+}
+.pn-editor .pn-profile-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 68%;
+  height: 1.5px;
+}
+.pn-editor .pn-profile-a {
+  position: absolute;
+  inset: 0 0 26% 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  font: 600 19px/1 Georgia, "Times New Roman", serif;
+}
+.pn-editor .pn-profile-add {
+  background: var(--pn-hover);
+  color: var(--pn-muted);
+  font-size: 22px;
+}
+
+/* Page actions as icons (the name is the tooltip). */
+.pn-editor .pn-pagebar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  padding: 0 8px;
+}
+.pn-editor .pn-pagebar-text {
+  display: none;
+}
+.pn-editor .pn-pagebar-btn[data-filter="bw"] .pn-icon {
+  color: #6b7280;
+}
+.pn-editor .pn-pagebar-btn[data-filter="neg"] {
+  background: var(--pn-fg);
+  color: var(--pn-glass);
+}

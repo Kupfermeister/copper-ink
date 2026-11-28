@@ -1,6 +1,6 @@
 import { strokePolyline } from '../core/ink/shape.ts';
 import { contentSize, FONTS, objectsOf } from '../core/objects.ts';
-import { blendOf, isNib, parsePaint, type Blend } from '../core/paint.ts';
+import { inkLayers, isNib, layerStyle, type Blend } from '../core/paint.ts';
 import { themeOf } from '../core/theme.ts';
 import type { Page, StrokeItem, Tip } from '../core/types.ts';
 import { buildPdf, type PdfForm, type PdfImage, type PdfPage } from '../storage/pdf.ts';
@@ -42,8 +42,9 @@ export const rgb = (hex: string): string => {
 };
 
 /** The vector operators of one stroke. `color`: PDF color, overriding the stroke's. */
-export function strokeOps(s: StrokeItem, color?: string): string {
-  const c = color ?? rgb(parsePaint(s.color).hex);
+export function strokeOps(s: StrokeItem, color?: string, layer: Blend = 'normal'): string {
+  const style = layerStyle(s.color, s.width, layer);
+  const c = color ?? rgb(style.hex);
   const head = `${c} rg ${c} RG 1 J 1 j`;
   const poly = strokePolyline(s);
   const n = poly.length / 2;
@@ -58,7 +59,7 @@ export function strokeOps(s: StrokeItem, color?: string): string {
 }
 
 export const layerOps = (p: Page, l: Blend, color?: string): string =>
-  p.items.map((it) => (it.kind === 'stroke' && blendOf(it.color) === l ? strokeOps(it, color) : '')).join('');
+  p.items.map((it) => (it.kind === 'stroke' && inkLayers(it.color).includes(l) ? strokeOps(it, color, l) : '')).join('');
 
 /** A CSS '#rrggbb' or 'rgb(a)(r, g, b...)' color as PDF rgb operands (alpha ignored). */
 export function pdfColor(css: string): string {

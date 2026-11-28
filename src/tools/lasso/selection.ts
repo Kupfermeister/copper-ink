@@ -5,7 +5,8 @@ import type { RemoveTarget } from '../../core/commands/ink.ts';
 import { inflateRect, rectsIntersect, unionRect } from '../../core/geometry.ts';
 import { strokePolyline } from '../../core/ink/shape.ts';
 import { pageOrigin } from '../../core/layout.ts';
-import { blendOf, glowHaze, isMarkerLayer, parsePaint } from '../../core/paint.ts';
+import { expandHex } from '../../core/color.ts';
+import { formatPaint, isMarkerLayer, parsePaint } from '../../core/paint.ts';
 import type { Command, Item, Point, Rect, StrokeItem } from '../../core/types.ts';
 import type { ToolContext } from '../tool.ts';
 import { insideFraction, touchesPolygon } from './polygon.ts';
@@ -125,25 +126,16 @@ function execPerPage(s: SelectionState, label: string, rewrite: (it: StrokeItem)
 }
 
 /**
- * Recolors the selected pen ink; markers keep their color. A glow color ("#core+#ring") also recolors the ring and
- * haze of glow strokes; a plain color recolors normal ink only.
+ * Recolors the selected pen ink with a palette color; markers keep their color. A glow stroke gets the color as its
+ * ring (its core stays); the ring and haze strokes of older glow ink keep their layer.
  */
 export function recolorSelection(s: SelectionState, color: string): void {
-  const p = parsePaint(color);
+  const hex = expandHex(color) ?? parsePaint(color).hex;
   execPerPage(s, 'Recolor', (it) => {
-    const layer = blendOf(it.color);
-    if (isMarkerLayer(layer)) return null;
-    const next =
-      layer === 'normal'
-        ? p.ring
-          ? p.hex
-          : color
-        : !p.ring
-          ? null
-          : layer === 'glow'
-            ? `${p.ring}/glow`
-            : glowHaze(p.ring, layer === 'glowadd');
-    return next && next !== it.color ? transformStroke(it, 0, 0, next) : null;
+    const p = parsePaint(it.color);
+    if (isMarkerLayer(p.blend)) return null;
+    const next = p.ring ? formatPaint({ ...p, ring: hex }) : p.blend === 'normal' ? hex : `${hex}/${p.blend}`;
+    return next !== it.color ? transformStroke(it, 0, 0, next) : null;
   });
 }
 

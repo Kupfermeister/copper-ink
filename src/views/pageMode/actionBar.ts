@@ -2,17 +2,22 @@ import type { Page } from '../../core/types.ts';
 import { newId } from '../../core/doc.ts';
 import { isTurned, isTurnedRight } from '../../core/layout.ts';
 import { themeOf } from '../../core/theme.ts';
-import { pageImageReady } from '../../render/pageImage.ts';
+import { bakeFilters, IMAGE_FILTERS, imageFilterOf, pageImageReady, storedImage, type ImageFilter } from '../../render/pageImage.ts';
+import { icon, type IconName } from '../../tools/kit/icons.ts';
+import { SetPageExtraCommand, SetPageThemeCommand } from '../../core/commands/pages.ts';
+import { CompositeCommand } from '../../core/commands/composite.ts';
+import { THEMES, storeTheme } from '../../core/theme.ts';
+import type { Command } from '../../core/types.ts';
 import { buildVectorPdf } from '../../render/pdfExport.ts';
 import { renderPageToCanvas } from '../../render/staticRender.ts';
 import { encodeDoc } from '../../storage/encode.ts';
 import type { PageModeCtx } from '../pageMode.ts';
-import { getClipboard, setClipboard } from './clipboard.ts';
+import { setClipboard } from './clipboard.ts';
 import { EXPORT_WIDTH } from './constants.ts';
 import { exportChoice, type ExportFormat, type ExportTarget } from './export.ts';
 import { applyPaper, paperSheet } from './appearance.ts';
 import { runTask } from './import.ts';
-import { deleteSelected, pasteColumn, pastePages } from './insert.ts';
+import { deleteSelected } from './insert.ts';
 
 interface ExportFile {
   name: string;
@@ -31,7 +36,7 @@ async function buildFiles(s: PageModeCtx, format: ExportFormat): Promise<ExportF
   const pages = s.ordered().filter((p) => s.selected.has(p.id));
   if (format === 'pdf') {
     const { pageWidth: W, pageHeight: H } = doc.data;
-    const bytes = buildVectorPdf(pages, W, H, s.deps.settings().additiveDark, isTurned(doc), isTurnedRight(doc));
+    const bytes = buildVectorPdf(await bakeFilters(pages), W, H, s.deps.settings().additiveDark, isTurned(doc), isTurnedRight(doc));
     return [{ name: `${host.title}.pdf`, blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }) }];
   }
   if (format === 'ink') {
@@ -202,11 +207,18 @@ function exportSheet(s: PageModeCtx): void {
   s.sheet = sheet;
 }
 
-function button(text: string, onClick: () => void, disabled = false, cls = ''): HTMLButtonElement {
+/** A page action: its icon, with the name as tooltip (and shown when there is room). */
+function button(text: string, ic: IconName, onClick: () => void, disabled = false, cls = ''): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = `pn-pagebar-btn ${cls}`.trim();
-  b.textContent = text;
+  b.className = `pn-pagebar-btn pn-pagebar-icon ${cls}`.trim();
+  b.title = text;
+  b.setAttribute('aria-label', text);
+  b.append(icon(ic, 18));
+  const label = document.createElement('span');
+  label.className = 'pn-pagebar-text';
+  label.textContent = text;
+  b.append(label);
   b.disabled = disabled;
   b.addEventListener('click', (ev) => {
     ev.stopPropagation();
@@ -227,13 +239,14 @@ export function refreshBar(s: PageModeCtx): void {
         : `${n} pages selected`;
   const del = button(
     'Delete',
+    'trash',
     () => {
       if (!del.classList.contains('is-armed')) {
         del.classList.add('is-armed');
-        del.textContent = 'Tap again';
+        del.title = 'Tap again to delete';
         window.setTimeout(() => {
           del.classList.remove('is-armed');
-          del.textContent = 'Delete';
+          del.title = 'Delete';
         }, 3e3);
         return;
       }
@@ -242,9 +255,20 @@ export function refreshBar(s: PageModeCtx): void {
     n === 0 || n >= s.pages().length,
     'pn-danger',
   );
+  // Photographed pages: one button runs through as taken, black and white, and negative (dark mode).
+  const photos = sel.filter((p) => storedImage(p));
+  const filter = photos.length > 0 ? imageFilterOf(photos[0]) : 'normal';
+  const FILTER_NAME: Record<ImageFilter, string> = { normal: 'Photo: as taken', bw: 'Photo: black and white', neg: 'Photo: negative (dark)' };
+  const photoB = button(FILTER_NAME[filter], 'contrast', () => {
+    const next = IMAGE_FILTERS[(IMAGE_FILTERS.indexOf(filter) + 1) % IMAGE_FILTERS.length];
+    setPhotoFilter(s, photos, next);
+    refreshBar(s);
+  });
+  photoB.dataset.filter = filter;
   s.actions.replaceChildren(
     button(
       'Copy',
+      'copy',
       () => {
         setClipboard(sel.map((p) => ({ ...p, items: p.items.slice(), extra: { ...p.extra } })));
         refreshBar(s);
@@ -252,14 +276,28 @@ export function refreshBar(s: PageModeCtx): void {
       },
       n === 0,
     ),
-    button('Paste', () => pastePages(s, getClipboard(), pasteColumn(s)), getClipboard().length === 0),
     button(
       'Paper',
+      'paper',
       () =>
         paperSheet(s, n > 1 ? `Paper of ${n} pages` : 'Paper', sel[0].paper, (paper, theme) => applyPaper(s, paper, theme), undefined, themeOf(sel[0])),
       n === 0,
     ),
+    ...(photos.length > 0 ? [photoB] : []),
     del,
-    button('Export', () => exportSheet(s), n === 0),
+    button('Export', 'export', () => exportSheet(s), n === 0),
   );
+}
+
+/** Sets how photographed pages are shown; the negative also gives them the dark profile (white ink, added markers). */
+function setPhotoFilter(s: PageModeCtx, pages: readonly Page[], f: ImageFilter): void {
+  const cmds: Command[] = [];
+  const dark = storeTheme(THEMES.dark);
+  for (const p of pages) {
+    cmds.push(new SetPageExtraCommand(p.id, 'imageFilter', f === 'normal' ? undefined : f));
+    const isDarkNow = JSON.stringify(p.extra.theme) === JSON.stringify(dark);
+    if (f === 'neg' && !isDarkNow) cmds.push(new SetPageThemeCommand(p.id, dark));
+    else if (f !== 'neg' && isDarkNow) cmds.push(new SetPageThemeCommand(p.id, undefined));
+  }
+  if (cmds.length > 0) s.history.exec(new CompositeCommand('Photo look', cmds));
 }

@@ -24,6 +24,8 @@ export interface TextObject {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  /** 'center': every line centered in the box (absent = left). */
+  align?: 'center';
 }
 
 export interface ImageObject {
@@ -85,6 +87,13 @@ export const FONTS: readonly TextFont[] = [
   { name: 'Helvetica', css: 'Helvetica, Arial, sans-serif', pdf: 'sans' },
   { name: 'Times', css: '"Times New Roman", Times, serif', pdf: 'serif' },
   { name: 'Courier', css: 'Courier, "Courier New", monospace', pdf: 'mono' },
+  { name: 'Georgia', css: 'Georgia, "Times New Roman", serif', pdf: 'serif' },
+  { name: 'Avenir', css: '"Avenir Next", Avenir, "Segoe UI", sans-serif', pdf: 'sans' },
+  { name: 'Rounded', css: 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", sans-serif', pdf: 'sans' },
+  { name: 'Didot', css: 'Didot, "Bodoni 72", "Bodoni MT", serif', pdf: 'serif' },
+  { name: 'Marker', css: '"Marker Felt", "Comic Sans MS", cursive', pdf: 'sans' },
+  { name: 'Noteworthy', css: 'Noteworthy, "Segoe Print", "Bradley Hand", cursive', pdf: 'sans' },
+  { name: 'Menlo', css: 'Menlo, Consolas, "Courier New", monospace', pdf: 'mono' },
 ];
 
 /** Style flags of a markup run that add to the object's own. */

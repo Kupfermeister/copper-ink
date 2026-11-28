@@ -88,22 +88,26 @@ describe('onload registrations', () => {
 /** Opens the note in a new leaf and snapshots the preview (view content) and the editor (body). */
 async function openNote(Ctor: PluginCtor, text: string) {
   const b = await boot(Ctor);
-  // The full-screen editor is the one v0.6.0 had (WINDOWED is tested on its own below).
-  if (Ctor === NewPlugin) (b.plugin as unknown as { updateSettings(p: object): void }).updateSettings({ windowed: false });
   const file = await b.app.vault.create(NOTE_PATH, text);
   expect(file).toBeInstanceOf(TFile);
   const leaf: WorkspaceLeaf = b.app.workspace.getLeaf();
   await leaf.openFile(file);
   await settle();
-  const skip = (e: Element) => e.classList.contains('pn-version-label');
   const view = leaf.view as unknown as obsidian.ItemView;
-  const editorRoots = Array.from(document.body.children).filter(
-    (e) => !e.classList.contains('workspace') && !e.classList.contains('modal-container'),
-  );
+  // v0.6.0 put the editor over the whole window; it now always sits in the tab (compared as if it were on the body).
+  const inTab = Array.from(view.contentEl.querySelectorAll(':scope > .pn-editor'));
+  const skip = (e: Element) => e.classList.contains('pn-version-label') || inTab.includes(e);
+  const editorRoots = inTab.length
+    ? inTab
+    : Array.from(document.body.children).filter(
+        (e) => !e.classList.contains('workspace') && !e.classList.contains('modal-container'),
+      );
   const snap = {
     viewType: view.getViewType(),
     displayText: view.getDisplayText(),
-    contentClasses: Array.from(view.contentEl.classList).sort(),
+    contentClasses: Array.from(view.contentEl.classList)
+      .filter((c) => c !== 'pn-has-windowed')
+      .sort(),
     preview: tree(view.contentEl, skip),
     editor: editorRoots.map((e) => tree(e, skip)),
     versionLabels: document.querySelectorAll('.pn-version-label').length,
@@ -132,6 +136,11 @@ const INTENDED = [
   // The selection bar gained Duplicate and Delete markers.
   /div\.pn-selbar\[[12]\]: \(none\) -> button\.pn-selbar-btn/,
   /div\.pn-topbar\[2\]: div\.pn-topbar-spacer -> div\.pn-topbar-corner\.pn-topbar-spacer/,
+  // v23: the editor always sits in its tab, without the back button.
+  /^: div\.pn-editor -> div\.pn-editor\.pn-windowed$/,
+  /div\.pn-topbar\[\d+\](\/|: )(div\.pn-btn\.pn-back|.*-> )/,
+  // v23: palette colors are short "#rgb" defaults.
+  /div\.pn-swatch-hit attrs: aria-label=Color #[0-9a-f]+ title=Color #[0-9a-f]+ /,
 ];
 
 /** Saved settings as v0.6.0 would write them: without the v17 keys (oneTap, palm switches), version 16. */
@@ -146,8 +155,10 @@ function withoutV17(x: unknown, like: unknown): unknown {
   const ref = (typeof like === 'object' && like !== null ? like : {}) as Record<string, unknown>;
   const o: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(x)) {
-    if (['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'oneTap', 'windowed', 'fingerLasso', 'glow'].includes(k)) continue;
-    o[k] = k === 'settingsVersion' && v === 22 ? 16 : withoutV17(v, ref[k]);
+    if (['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'oneTap', 'windowed', 'fingerLasso', 'paperProfiles', 'glow', 'ink', 'core'].includes(k)) continue;
+    // v23 drops the old palette for short "#rgb" defaults: colors are not compared.
+    if ((k === 'color' || k === 'colors') && k in ref) o[k] = ref[k];
+    else o[k] = k === 'settingsVersion' && v === 23 ? 16 : withoutV17(v, ref[k]);
   }
   return o;
 }
@@ -167,7 +178,7 @@ describe('ink view DOM parity', () => {
     // The version shows in the Options menu only (no label in the toolbar any more).
     expect(neu.snap.versionLabels).toBe(0);
     expect(ref.snap.versionLabels).toBe(0);
-    expect(diffTrees(ref.snap.preview, neu.snap.preview)).toEqual([]);
+    expect(diffTrees(ref.snap.preview, neu.snap.preview).filter((d) => !d.includes(".pn-has-windowed"))).toEqual([]);
     expect(neu.snap.editor.length).toBe(ref.snap.editor.length);
     ref.snap.editor.forEach((t, i) => expect(diffTrees(t, neu.snap.editor[i]).filter((d) => !INTENDED.some((re) => re.test(d)))).toEqual([]));
     // Closing the leaf leaves the same note bytes and remembered view state.
@@ -214,8 +225,8 @@ describe('settings tab parity', () => {
     expect(n.header[0]).toContain('Copper Ink');
     expect(n.header[0]).toContain(VERSION_TAG);
     // v17: the palm size slider (now automatic, tuned in the debug panel) gave way to three palm switches.
+    // v23: the editor is always inside its tab (no switch any more).
     const NEW_ROWS = [
-      'Write inside the tab',
       'Block touches anywhere after writing',
       'Undo palm drags',
       'Scroll with two fingers only',
@@ -235,11 +246,11 @@ describe('settings tab parity', () => {
 });
 
 // WINDOWED (experimental, v18): delete this block together with the feature.
-describe('windowed editor', () => {
-  it('opens inside the tab, and goes back to full screen when switched off', async () => {
+describe('tab editor', () => {
+  it('always opens inside the tab, whatever the old windowed setting says', async () => {
     const b = await boot(NewPlugin);
     const plugin = b.plugin as unknown as { updateSettings(p: Record<string, unknown>): void };
-    plugin.updateSettings({ windowed: true });
+    plugin.updateSettings({ windowed: false });
     const file = await b.app.vault.create(NOTE_PATH, encodeDoc(newDocData('pages', 'lined')));
     const leaf: WorkspaceLeaf = b.app.workspace.getLeaf();
     await leaf.openFile(file);
@@ -247,10 +258,7 @@ describe('windowed editor', () => {
     const view = leaf.view as unknown as obsidian.ItemView;
     expect(view.contentEl.querySelector('.pn-editor.pn-windowed')).not.toBeNull();
     expect(document.body.classList.contains('pn-editing')).toBe(false);
-    plugin.updateSettings({ windowed: false });
-    await settle(20);
-    expect(view.contentEl.querySelector('.pn-editor')).toBeNull();
-    expect(document.body.querySelector(':scope > .pn-editor:not(.pn-windowed)')).not.toBeNull();
+    expect(view.contentEl.querySelector('.pn-back')).toBeNull();
     await leaf.detach();
     await settle(50);
     shutdown(b);

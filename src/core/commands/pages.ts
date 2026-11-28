@@ -119,6 +119,32 @@ export class RemovePageCommand implements Command {
 }
 
 /** `theme` undefined clears the page's own theme. */
+/** Sets (or, with undefined, removes) one field of a page's extra data. */
+export class SetPageExtraCommand implements Command {
+  readonly label = 'Page look';
+  private prev: unknown;
+  constructor(
+    readonly pageId: string,
+    readonly key: string,
+    readonly value: unknown,
+  ) {}
+  private put(doc: InkDoc, v: unknown): void {
+    const page = doc.getPage(this.pageId);
+    if (!page) return;
+    page.extra = { ...page.extra };
+    if (v === undefined) delete page.extra[this.key];
+    else page.extra[this.key] = v;
+    doc.touchPage(this.pageId);
+  }
+  do(doc: InkDoc): void {
+    this.prev = doc.getPage(this.pageId)?.extra[this.key];
+    this.put(doc, this.value);
+  }
+  undo(doc: InkDoc): void {
+    this.put(doc, this.prev);
+  }
+}
+
 export class SetPageThemeCommand implements Command {
   readonly pageId: string;
   readonly theme: StoredTheme | undefined;

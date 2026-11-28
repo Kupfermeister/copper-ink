@@ -251,6 +251,15 @@
       "semver": "0.6.9",
       "date": "2026-11-27",
       "summary": "Glow pen becomes ballpoint glow colors (core on top, ring under all ink, see-through haze), first pen color morphs with the paper, lasso uses pen colors and skips markers, erased strokes fade out, precise fill erase no longer crashes, no jump-back after short two-finger pans, smoother image drag, version only in the menu, straight tip size labels"
+    },
+    {
+      "index": 30,
+      "name": "GoldTangerine30",
+      "color": "Gold",
+      "fruit": "Tangerine",
+      "semver": "0.6.10",
+      "date": "2026-11-28",
+      "summary": "Short #rgb colors (old ones reset), ink type per tip (solid/overlay/glow), glow = one stroke with 4x ring and 8x haze, shrinking-dot eraser, eraser leftovers + fill precision sliders, one Media tool (cursor/+text/+image/+screenshot) with a word-style text bar, smoothed pan/zoom with rubber band and no snap-back, no lag far out, page view icons/profiles/Apply/photo filters, tab mode only"
     }
   ]
 }

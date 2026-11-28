@@ -1,6 +1,8 @@
 // Text fields of the objects tool: the HTML editing box over the page, formatting, and links.
 import type { Page, Point } from '../../core/types.ts';
+import { expandHex } from '../../core/color.ts';
 import { newId } from '../../core/doc.ts';
+import { resolvePaint, themeOf } from '../../core/theme.ts';
 import { locate } from '../../core/layout.ts';
 import { contentSize, fontOf, objectsHidden, objectsOf, type TextObject } from '../../core/objects.ts';
 import { escapeText, parseRuns, plainText } from '../../core/richText.ts';
@@ -93,6 +95,7 @@ export function styleEditor(env: ObjectsEnv): void {
   area.style.color = o.color;
   area.style.font = fontOf(o, env.ctx.vp.zoom);
   area.style.textDecoration = o.underline ? 'underline' : 'none';
+  area.style.textAlign = o.align === 'center' ? 'center' : 'left';
   placeEditor(env);
 }
 
@@ -170,9 +173,11 @@ export function newTextAt(env: ObjectsEnv, pageId: string, l: Point): void {
   const turned = env.ctx.vp.turned;
   const across = 320;
   const size = ts.size;
+  // The palette color as the page shows it (the page-following ink is white on dark paper).
+  const color = (expandHex(resolvePaint(ts.color, themeOf(page))) ?? '#000000');
   const o: TextObject = turned
-    ? { type: 'text', id: newId(), x: l.x - size * 1.3, y: l.y, w: size * 1.3, h: across, turned, text: '', size, color: ts.color.slice(0, 7), snap: false }
-    : { type: 'text', id: newId(), x: l.x, y: l.y, w: across, h: size * 1.3, turned, text: '', size, color: ts.color.slice(0, 7), snap: true };
+    ? { type: 'text', id: newId(), x: l.x - size * 1.3, y: l.y, w: size * 1.3, h: across, turned, text: '', size, color, snap: false }
+    : { type: 'text', id: newId(), x: l.x, y: l.y, w: across, h: size * 1.3, turned, text: '', size, color, snap: true };
   openEditor(env, page, o, true);
 }
 

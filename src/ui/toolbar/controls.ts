@@ -100,6 +100,29 @@ export function segmented<T extends string>(options: [T, string][], current: T, 
   return row;
 }
 
+/** Like segmented(), with an icon (and a tooltip) per choice instead of a word. */
+export function iconSegmented<T extends string>(
+  options: [T, IconName, string][],
+  current: T,
+  onPick: (v: T) => void,
+): HTMLElement {
+  const row = el('div', 'pn-paper-row pn-icon-row');
+  for (const [value, ic, label] of options) {
+    const b = el('button', `pn-paper${value === current ? ' is-active' : ''}`);
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.append(icon(ic, 18), el('span', 'pn-icon-row-label', label));
+    b.addEventListener('click', () => {
+      for (const c of Array.from(row.children)) c.classList.remove('is-active');
+      b.classList.add('is-active');
+      onPick(value);
+    });
+    row.append(b);
+  }
+  return row;
+}
+
 export function toggle(label: string, value: boolean, onChange: (v: boolean) => void): HTMLElement {
   const b = el('button', 'pn-toggle');
   b.type = 'button';

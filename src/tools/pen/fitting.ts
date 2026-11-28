@@ -2,7 +2,7 @@
 import { newId } from '../../core/doc.ts';
 import { fitKnots, type Fit } from '../../core/ink/fit.ts';
 import { computeStrokeBBox } from '../../core/ink/shape.ts';
-import type { StrokeSpec } from '../../core/paint.ts';
+import { inkWidth, type StrokeSpec } from '../../core/paint.ts';
 import type { StrokeItem, Tip } from '../../core/types.ts';
 import type { StrokeTuning } from '../../settings/types.ts';
 import { ROUND } from '../../storage/codecShared.ts';
@@ -67,7 +67,7 @@ export function storeLine(
       corners: fit.corners,
       prec,
       tip: spec.tip,
-      bbox: computeStrokeBBox(fit.knots, fit.corners, spec.width),
+      bbox: computeStrokeBBox(fit.knots, fit.corners, inkWidth(spec.color, spec.width)),
     },
     fit,
     tol,

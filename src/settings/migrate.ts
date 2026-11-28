@@ -174,6 +174,24 @@ export function mergeSettings(loaded: unknown): Settings {
     if (pen) s.presets.pen = { ...pen, colors: [...pen.colors, ...glow.filter((c, i) => !pen.colors.includes(c) && glow.indexOf(c) === i)] };
     s.settingsVersion = 22;
   }
+  if (from < 23) {
+    // v23: palette colors are short "#rgb" and old colors are dropped (back to the defaults). How a color goes down
+    // (solid, overlay, glow) is now part of the tip: highlighter tips are overlays, the ballpoint gets a glow tip.
+    for (const id of Object.keys(s.tools))
+      s.tools[id] = { ...s.tools[id], color: DEFAULT_SETTINGS.tools[id]?.color ?? '#000' };
+    for (const id of Object.keys(s.presets))
+      s.presets[id] = { ...s.presets[id], colors: (DEFAULT_SETTINGS.presets[id]?.colors ?? []).slice() };
+    const hl = s.presets.highlighter;
+    if (hl) s.presets.highlighter = { ...hl, tips: hl.tips.map((t) => ({ ...t, ink: t.ink ?? 'overlay' })) };
+    const hlTool = s.tools.highlighter;
+    if (hlTool?.tip) s.tools.highlighter = { ...hlTool, tip: { ...hlTool.tip, ink: hlTool.tip.ink ?? 'overlay' } };
+    const pen = s.presets.pen;
+    if (pen && !pen.tips.some((t) => t.ink === 'glow')) {
+      const glow = DEFAULT_SETTINGS.presets.pen.tips.find((t) => t.ink === 'glow');
+      if (glow) s.presets.pen = { ...pen, tips: [...pen.tips, { ...glow }] };
+    }
+    s.settingsVersion = 23;
+  }
   return s;
 }
 

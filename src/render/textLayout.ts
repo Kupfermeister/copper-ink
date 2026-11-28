@@ -85,6 +85,15 @@ export function layoutText(o: TextObject, page: Pick<Page, 'paper'>, pageW: numb
     }
     plain(run.text.slice(last));
   }
+  if (o.align === 'center')
+    for (const line of lines) {
+      // Trailing spaces do not count: the visible words are what is centered.
+      let end = line.length;
+      while (end > 0 && line[end - 1].text.trim() === '') end--;
+      const used = end > 0 ? line[end - 1].x + line[end - 1].w : 0;
+      const shift = Math.max(0, (width - used) / 2);
+      for (const seg of line) seg.x += shift;
+    }
   const { first, lh } = lineMetrics(o, page, pageW, pageH);
   const baselines = lines.map((_, i) => first + i * lh);
   return { lines, baselines, lineHeight: lh, height: Math.max(o.size, baselines[baselines.length - 1] + o.size * 0.3) };

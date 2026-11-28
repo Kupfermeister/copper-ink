@@ -1,5 +1,6 @@
 // Debug panel self test (format round trip, stroke invariants, platform features) and the stats text.
 import { computeStrokeBBox } from '../../core/ink/shape.ts';
+import { inkWidth } from '../../core/paint.ts';
 import type { Debug, InkDoc } from '../../core/types.ts';
 import { decodeDoc } from '../../storage/decode.ts';
 import { encodeDoc } from '../../storage/encode.ts';
@@ -25,7 +26,7 @@ export function runSelfTest(debug: Debug, doc: InkDoc, history: History): void {
       const knots = it.knots;
       const scale = 2 ** it.prec;
       const onGrid = knots.every((v) => Number.isFinite(v) && Number.isInteger(v * scale));
-      const box = computeStrokeBBox(knots, it.corners, it.width);
+      const box = computeStrokeBBox(knots, it.corners, inkWidth(it.color, it.width));
       const boxOk =
         Math.abs(box.x - it.bbox.x) +
           Math.abs(box.y - it.bbox.y) +

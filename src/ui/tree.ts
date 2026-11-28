@@ -1,4 +1,4 @@
-import type { BrowserFiles, BrowserFolder } from './browser.ts';
+import type { BrowserFiles, BrowserFolder } from './files.ts';
 import { icon } from '../tools/kit/icons.ts';
 
 /** Folders opened in the tree, kept while the app runs (across notes). */

@@ -7,11 +7,28 @@ export interface Hsv {
 
 export const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
-/** Parses `#rrggbb` (the `#` is optional); returns null for anything else. */
-export function hexToHsv(hex: string): Hsv | null {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+/** `#rgb` or `#rrggbb` (the `#` optional) as lowercase `#rrggbb`; null for anything else. */
+export function expandHex(hex: string): string | null {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/.exec(hex.trim().toLowerCase());
   if (!m) return null;
-  const n = parseInt(m[1], 16);
+  const h = m[1];
+  return h.length === 3 ? `#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}` : `#${h}`;
+}
+
+/** The nearest one-digit-per-channel color `#rgb`: palette colors are limited to these 4096. */
+export function shortHex(hex: string): string | null {
+  const full = expandHex(hex);
+  if (!full) return null;
+  const n = parseInt(full.slice(1), 16);
+  const d = (s: number): string => Math.round(((n >> s) & 255) / 17).toString(16);
+  return `#${d(16)}${d(8)}${d(0)}`;
+}
+
+/** Parses `#rgb` or `#rrggbb` (the `#` is optional); returns null for anything else. */
+export function hexToHsv(hex: string): Hsv | null {
+  const full = expandHex(hex);
+  if (!full) return null;
+  const n = parseInt(full.slice(1), 16);
   const r = (n >> 16) / 255;
   const g = ((n >> 8) & 255) / 255;
   const b = (n & 255) / 255;
@@ -36,11 +53,11 @@ export function hsvToHex({ h, s, v }: Hsv): string {
 
 /** `a` moved toward `b` by t in [0, 1] (both `#rrggbb`; `a` is returned when either does not parse). */
 export function mixHex(a: string, b: string, t: number): string {
-  const ma = /^#?([0-9a-f]{6})$/i.exec(a.trim());
-  const mb = /^#?([0-9a-f]{6})$/i.exec(b.trim());
+  const ma = expandHex(a);
+  const mb = expandHex(b);
   if (!ma || !mb) return a;
-  const na = parseInt(ma[1], 16);
-  const nb = parseInt(mb[1], 16);
+  const na = parseInt(ma.slice(1), 16);
+  const nb = parseInt(mb.slice(1), 16);
   const ch = (s: number): string => {
     const x = (na >> s) & 255;
     const y = (nb >> s) & 255;

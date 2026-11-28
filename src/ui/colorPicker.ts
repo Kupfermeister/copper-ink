@@ -1,6 +1,9 @@
-import { clamp01, hexToHsv, hsvToHex, type Hsv } from '../core/color.ts';
+import { clamp01, expandHex, hexToHsv, hsvToHex, shortHex, type Hsv } from '../core/color.ts';
 
-/** An inline color picker: saturation/brightness square, hue strip and hex field (no system sheet on iPad). */
+/**
+ * An inline color picker: saturation/brightness square, hue strip and hex field (no system sheet on iPad). It picks
+ * short "#rgb" colors only (one hex digit per channel).
+ */
 export interface ColorPicker {
   readonly el: HTMLElement;
   /** Shows `hex` without calling onChange. */
@@ -62,7 +65,7 @@ export function createColorPicker(
   let shown = '';
 
   function paint(): void {
-    shown = hsvToHex(c);
+    shown = shortHex(hsvToHex(c)) ?? '#000';
     sv.style.setProperty('--hue', `hsl(${c.h} 100% 50%)`);
     svThumb.style.left = `${c.s * 100}%`;
     svThumb.style.top = `${(1 - c.v) * 100}%`;
@@ -100,7 +103,8 @@ export function createColorPicker(
   );
   field.addEventListener('input', () => {
     const v = field.value.trim();
-    const next = hexToHsv(v.startsWith('#') ? v : `#${v}`);
+    const full = expandHex(v);
+    const next = full && hexToHsv(full);
     if (next) {
       c = next;
       emit();
@@ -119,7 +123,7 @@ export function createColorPicker(
     el: root,
     set(h) {
       const next = hexToHsv(h);
-      if (!next || h.toLowerCase() === shown) return;
+      if (!next || shortHex(h) === shown) return;
       // Keep the hue of grays and black, so dragging back out of them does not jump to red.
       c = next.s === 0 || next.v === 0 ? { ...next, h: c.h } : next;
       paint();

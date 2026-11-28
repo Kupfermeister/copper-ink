@@ -25,19 +25,17 @@ export const PEN_SPECS: readonly PenSpec[] = [
   { id: 'fill', brush: 'fill', label: 'Fill pen', icon: 'fill', sizeRange: [0.5, 8] },
 ];
 
-export const OBJECTS_SPEC: ToolSpec = { id: 'objects', label: 'Text', icon: 'text' };
-export const IMAGE_SPEC: ToolSpec = { id: 'image', label: 'Image', icon: 'image' };
-export const SNIP_SPEC: ToolSpec = { id: 'snip', label: 'Screenshot', icon: 'scan' };
+/** Text, images and screenshots: one tool, its brushes pick what a tap or drag on the page does. */
+export const OBJECTS_SPEC: ToolSpec = { id: 'objects', label: 'Media', icon: 'media' };
 
 /** Registration order (the first one becomes active). */
-export const TOOL_SPECS: readonly ToolSpec[] = [...PEN_SPECS, ERASER_SPEC, LASSO_SPEC, OBJECTS_SPEC, IMAGE_SPEC, SNIP_SPEC];
+export const TOOL_SPECS: readonly ToolSpec[] = [...PEN_SPECS, ERASER_SPEC, LASSO_SPEC, OBJECTS_SPEC];
 
 /** The lasso is a parameter so the caller can keep a typed handle on it. */
 export function createDefaultTools(ctx: BuiltinToolContext, lasso: Tool = createLassoTool(ctx)): Tool[] {
-  // Same creation order as the bundle's editor: pens, eraser, objects, snip.
+  // Pens, eraser, lasso, media (text, images and screenshots in one).
   const tools: Tool[] = [...PEN_SPECS.map((s) => createPenTool(ctx, s.id, s.brush, s.label, s.icon)), createEraserTool(ctx), lasso];
-  const objects = createObjectsTool(ctx, ctx.root);
-  tools.push(objects, objects.imageTool, createSnipTool(ctx, ctx.toast));
+  tools.push(createObjectsTool(ctx, ctx.root, createSnipTool(ctx, ctx.toast)));
   return tools;
 }
 

@@ -14,7 +14,7 @@ const fixture = (f: string) => JSON.parse(fs.readFileSync(`tests/fixtures/${f}`,
  * the glow pen appended to tools and presets, the former feather's tips appended to the ballpoint's, and (v22) glow
  * colors appended to the ballpoint's colors.
  */
-const V17_KEYS = ['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'windowed', 'fingerLasso'] as const;
+const V17_KEYS = ['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'windowed', 'fingerLasso', 'paperProfiles'] as const;
 type Loose = Record<string, unknown> & {
   gestures: Record<string, unknown>;
   tools: Record<string, unknown>;
@@ -32,7 +32,18 @@ function asV16(x: unknown, like: unknown): string {
   const refColors = (r.presets?.pen as { colors?: unknown[] } | undefined)?.colors;
   const pen = s.presets?.pen as { colors?: unknown[] } | undefined;
   if (pen?.colors && Array.isArray(refColors)) pen.colors = pen.colors.slice(0, refColors.length);
-  if (s.settingsVersion === 22) s.settingsVersion = 16;
+  // v23: palette colors are short "#rgb" defaults again and tips carry their ink type: compare everything else.
+  const rt = r.tools as Record<string, { color?: unknown } | undefined> | undefined;
+  for (const [id, t] of Object.entries(s.tools as Record<string, { color?: unknown; tip?: Record<string, unknown> }>)) {
+    if (rt?.[id] && 'color' in rt[id]) t.color = rt[id].color;
+    if (t.tip) for (const k of ['ink', 'core']) delete t.tip[k];
+  }
+  for (const [id, pr] of Object.entries(s.presets as Record<string, { colors?: unknown; tips: Record<string, unknown>[] }>)) {
+    const rc = (r.presets?.[id] as { colors?: unknown } | undefined)?.colors;
+    if (rc) pr.colors = rc;
+    for (const t of pr.tips) for (const k of ['ink', 'core']) delete t[k];
+  }
+  if (s.settingsVersion === 23) s.settingsVersion = 16;
   return JSON.stringify(s);
 }
 
@@ -43,12 +54,12 @@ describe('settings parity with v0.6.0', () => {
     expect(Object.keys(DEFAULT_SETTINGS.presets).at(-1)).toBe('glow');
     expect(Object.keys(DEFAULT_SETTINGS).slice(-V17_KEYS.length)).toEqual([...V17_KEYS]);
     expect(Object.keys(DEFAULT_SETTINGS.gestures).at(-1)).toBe('oneTap');
-    expect(DEFAULT_SETTINGS.settingsVersion).toBe(22);
+    expect(DEFAULT_SETTINGS.settingsVersion).toBe(23);
   });
 
   it('v17 migration keeps saved palm values and fills in the new defaults', () => {
     const s = mergeSettings({ ...(fixture('settings-v0.6.json') as object), palmRejectionMs: 650 });
-    expect(s.settingsVersion).toBe(22);
+    expect(s.settingsVersion).toBe(23);
     expect(s.fingerLasso).toBe(false);
     expect(s.windowed).toBe(true);
     expect(mergeSettings({ ...s, windowed: false }).windowed).toBe(false);
@@ -64,7 +75,7 @@ describe('settings parity with v0.6.0', () => {
     const pen = s.presets.pen.tips;
     for (const t of s.presets.feather.tips) expect(pen).toContainEqual(t);
     expect(new Set(pen.map((t) => JSON.stringify(t))).size).toBe(pen.length);
-    expect(s.tools.glow.inner).toBe('#ff4fd8');
+    expect(s.tools.glow.inner).toBe('#f4d');
     expect(mergeSettings(s).presets.pen.tips).toEqual(pen);
   });
 

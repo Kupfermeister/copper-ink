@@ -115,7 +115,6 @@ export async function addImage(env: ObjectsEnv, root: HTMLElement, pageId: strin
     };
     env.write('Add image', page, [...objectsOf(page), o]);
     env.select({ pageId: page.id, id: o.id });
-    env.bringTool('image');
   }
   src.width = src.height = 0;
 }

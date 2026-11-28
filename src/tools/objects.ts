@@ -1,10 +1,12 @@
-// Text fields and images (tool ids 'objects' and 'image'): tap to add or select, drag to move, handle to resize.
+// The media tool (id 'objects'): text fields, images and screenshots. Its brushes say what the page does: the cursor
+// picks media (tap to select, tap again to edit, drag to move, handle to resize), +text writes where tapped, +image adds
+// a picture, +screenshot drags out a shot. With something selected the toolbar becomes that object's editor.
 import type { Page, Point, Rect } from '../core/types.ts';
 import { inflateRect } from '../core/geometry.ts';
 import { locate, pageOrigin } from '../core/layout.ts';
 import { objectsHidden, objectsOf, SetObjectsCommand, type PageObject } from '../core/objects.ts';
 import type { Tool, ToolContext } from './tool.ts';
-import { dragged, drawSelection, fitted, hitAt, type ObjectsEnv, type ObjectsMode } from './objects/handles.ts';
+import { dragged, drawSelection, fitted, hitAt, type MediaBrush, type ObjectsEnv } from './objects/handles.ts';
 import { addImage as addImageTo, type ImageSource } from './objects/images.ts';
 import { buildOptions as buildBar, optionsKey as barKey } from './objects/objectBar.ts';
 import { commitEditor, editText, linkAtScreen as linkIn, newTextAt, openEditor, styleEditor } from './objects/textEditor.ts';
@@ -23,10 +25,8 @@ export interface ObjectsTool extends Tool {
   recolor(color: string): void;
   /** Called when the selection or what it can do changed. */
   onChanged: () => void;
-  /** Asks for the other of the two tools (selecting an object of the other kind); the selection survives. */
-  switchTo: (id: ObjectsMode) => void;
-  /** The image tool: same objects, its own idea of what a tap on the empty page means. */
-  readonly imageTool: Tool;
+  brush(): MediaBrush;
+  setBrush(b: MediaBrush): void;
   /** `optionsKey` changes when the toolbar's controls (`buildOptions`) should be rebuilt. */
   optionsKey(): string;
   buildOptions(into: HTMLElement): void;
@@ -40,7 +40,7 @@ export interface ObjectsTool extends Tool {
  * Tap the page: new text field. Tap an object: select it; tap it again: edit the text. Drag moves, the corner handle
  * resizes. The toolbar's second row has the rest.
  */
-export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsTool {
+export function createObjectsTool(ctx: ToolContext, root: HTMLElement, snip: Tool): ObjectsTool {
   const { doc, vp, renderer } = ctx;
   /** World rect of an object (only that area is redrawn when it is picked up or put down). */
   const area = (pageId: string, o: PageObject): Rect => {
@@ -55,8 +55,8 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsT
     drag: null,
     unsubOverlay: null,
     editor: null,
-    mode: 'objects',
-    keeping: false,
+    brush: 'cursor',
+    fontsOpen: false,
     W: () => doc.data.pageWidth,
     H: () => doc.data.pageHeight,
     current: () => {
@@ -81,17 +81,12 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsT
     },
     select: (sel) => {
       env.selected = sel;
+      env.fontsOpen = false;
       env.changed();
     },
-    bringTool: (id) => {
-      if (id !== env.mode) {
-        env.keeping = true;
-        tool.switchTo(id);
-        env.keeping = false;
-        env.changed();
-      }
-    },
   };
+  /** The screenshot brush is dragging out a shot. */
+  let snipping = false;
   const draw = (c: CanvasRenderingContext2D, view: typeof vp): void => drawSelection(env, c, view);
 
   function tap(w: Point): void {
@@ -103,27 +98,23 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsT
     }
     if (hit.o) {
       const page = doc.getPage(hit.pageId) as Page;
-      const kind: ObjectsMode = hit.o.type === 'text' ? 'objects' : 'image';
-      if (env.selected?.id === hit.o.id && hit.o.type === 'text' && env.mode === 'objects') openEditor(env, page, hit.o, false);
-      else {
-        env.select({ pageId: hit.pageId, id: hit.o.id });
-        env.bringTool(kind);
-      }
+      if (env.selected?.id === hit.o.id && hit.o.type === 'text') openEditor(env, page, hit.o, false);
+      else env.select({ pageId: hit.pageId, id: hit.o.id });
     } else if (env.selected) env.select(null);
-    else if (env.mode === 'objects') {
+    else if (env.brush === 'text') {
       const at = locate(doc, w);
       if (at) newTextAt(env, at.page.id, at.local);
     }
   }
 
-  function start(mode: ObjectsMode): void {
-    env.mode = mode;
+  function start(): void {
     if (env.unsubOverlay == null) env.unsubOverlay = renderer.addOverlay(draw);
     env.changed();
   }
 
   function stop(): void {
-    if (env.keeping) return;
+    snip.cancel();
+    snipping = false;
     tool.clear();
     env.unsubOverlay?.();
     env.unsubOverlay = null;
@@ -131,19 +122,27 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsT
 
   const tool: ObjectsTool = {
     id: 'objects',
-    label: 'Text',
-    icon: 'text',
+    label: 'Media',
+    icon: 'media',
     ui: { color: true, sizes: false },
     activate() {
-      start('objects');
+      start();
     },
     deactivate() {
       stop();
     },
-    down(pts) {
+    down(pts, info) {
       const p = pts[0];
       if (!p) return;
       const hit = hitAt(env, p);
+      // The screenshot brush drags out a shot anywhere but on media (that still moves).
+      if (env.brush === 'snip' && !hit?.o) {
+        commitEditor(env);
+        env.select(null);
+        snipping = true;
+        snip.down(pts, info);
+        return;
+      }
       env.press = {
         start: { x: p.x, y: p.y },
         moved: false,
@@ -152,7 +151,11 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsT
         resize: hit?.resize ?? false,
       };
     },
-    move(pts) {
+    move(pts, info) {
+      if (snipping) {
+        snip.move(pts, info);
+        return;
+      }
       const p = pts[pts.length - 1];
       const press = env.press;
       if (!p || !press) return;
@@ -161,8 +164,6 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsT
         press.moved = true;
         commitEditor(env);
         env.selected = { pageId: press.pageId, id: press.hit.id };
-        const o = press.hit;
-        env.bringTool(o.type === 'text' ? 'objects' : 'image');
         objectsHidden.add(press.hit.id);
         renderer.invalidateArea(area(press.pageId, press.hit));
         env.drag = { o: press.hit, page: doc.getPage(press.pageId) as Page };
@@ -172,7 +173,12 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsT
         renderer.requestOverlay();
       }
     },
-    up(pts) {
+    up(pts, info) {
+      if (snipping) {
+        snipping = false;
+        snip.up(pts, info);
+        return;
+      }
       const press = env.press;
       env.press = null;
       if (!press) return;
@@ -188,6 +194,10 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsT
       } else if (!press.moved) tap(pts[0] ?? press.start);
     },
     cancel() {
+      if (snipping) {
+        snipping = false;
+        snip.cancel();
+      }
       const press0 = env.press?.hit;
       env.press = null;
       const d = env.drag;
@@ -212,24 +222,25 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement): ObjectsT
       editText(env, (o) => ({ ...o, color: color.slice(0, 7) }), 'Text color');
     },
     onChanged: () => {},
-    switchTo: () => {},
-    imageTool: {
-      id: 'image',
-      label: 'Image',
-      icon: 'image',
-      ui: { color: false, sizes: false },
-      activate: () => start('image'),
-      deactivate: stop,
-      down: (pts, info) => tool.down(pts, info),
-      move: (pts, info) => tool.move(pts, info),
-      up: (pts, info) => tool.up(pts, info),
-      cancel: () => tool.cancel(),
+    brush: () => env.brush,
+    setBrush(b) {
+      if (b !== env.brush) {
+        snip.cancel();
+        snipping = false;
+      }
+      env.brush = b;
+      commitEditor(env);
+      env.select(null);
     },
     optionsKey() {
       return barKey(env);
     },
     buildOptions(into) {
-      buildBar(env, into, { addImage: (r, id, from) => tool.addImage(r, id, from), centerPageId });
+      buildBar(env, into, {
+        addImage: (r, id, from) => tool.addImage(r, id, from),
+        centerPageId,
+        setBrush: (b) => tool.setBrush(b),
+      });
     },
     linkAtScreen(screen) {
       return linkIn(env, screen);

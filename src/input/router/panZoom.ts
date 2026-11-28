@@ -36,7 +36,13 @@ function inertiaStep(c: RouterCtx, now: number): void {
   c.vp.panBy(st.vx * dt, st.vy * dt);
   st.vx = decayVelocity(st.vx, dt);
   st.vy = decayVelocity(st.vy, dt);
-  if (Math.hypot(st.vx, st.vy) < 0.02 || c.vp.outOfBounds()) {
+  // Past the edge the rubber band brakes the fling hard, then settle() pulls the view back.
+  if (c.vp.outOfBounds()) {
+    const brake = Math.pow(0.82, dt / 16);
+    st.vx *= brake;
+    st.vy *= brake;
+  }
+  if (Math.hypot(st.vx, st.vy) < 0.02) {
     st.inertiaRaf = 0;
     endNavigation(c);
     return;

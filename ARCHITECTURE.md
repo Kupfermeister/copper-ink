@@ -17,7 +17,7 @@ without DOM types.
 | 2 | `src/render/` | canvas drawing: paper, strokes, tiled renderer, viewport, static and PDF export | DOM |
 | 3 | `src/tools/` | one file per tool behind `Tool` (`tool.ts`), the registry, and the shared tool kit | DOM |
 | 4 | `src/input/` | pointer and Pencil events turned into tool calls and view gestures: palm rejection, pinch, taps | DOM |
-| 5 | `src/ui/` | toolbar, popovers, color picker, browser, debug panel, modals | obsidian |
+| 5 | `src/ui/` | toolbar, popovers, color picker, notes tree, debug panel, modals | obsidian |
 | 6 | `src/views/`, `src/settings/ui/` | the editor, page mode, the Obsidian `InkView`, the settings tab | obsidian |
 | 7 | `src/main.ts` | plugin entry: wiring only | everything |
 

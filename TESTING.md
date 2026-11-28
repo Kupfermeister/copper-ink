@@ -83,7 +83,6 @@ Build under test: TealMango20 (0.6.0)
 - [ ] "Toggle debug mode" -> notice "Copper Ink debug mode on"; an open note shows / hides the debug panel at once
 
 ## Other UI
-- [ ] Notes and tabs sheet: switch or close tabs, + New tab, browse folders, "New note here"
 - [ ] Options is one big centered sheet (two columns on iPad); its Debug panel switch, the settings tab switch and the panel × always agree
 - [ ] Debug Copy report / Save report -> "Pencil Notes debug report.md" at the vault root
 - [ ] Reset toolbar -> tool presets return to their defaults
@@ -97,7 +96,6 @@ Build under test: TealMango20 (0.6.0)
 - [ ] Double / two-finger taps right after writing still work
 - [ ] Resting a palm, then writing: the page does not stay moved (Undo palm drags); "Scroll with two fingers only" stops one-finger scrolling after the Pencil is used
 - [ ] Notes tree (top right button): folders with .ink notes, current note highlighted, tap switches, + opens a new tab
-- [ ] Options > Write inside the tab (experimental): the editor reopens inside its Obsidian tab (sidebars and tabs stay usable) at the same spot; off -> full screen again. Typing in another note while it is open does not trigger ink shortcuts
 
 ## v21 batch
 - [ ] Scroll / pinch: no white pages (every page has a blurry backup), sharp tiles fade in over ~1 s, gestures stay smooth
@@ -122,3 +120,17 @@ Build under test: TealMango20 (0.6.0)
 - [ ] Two-finger pan, quick and short: the page does not jump back (also with Undo palm drags off); a two-finger tap still undoes
 - [ ] Dragging a big picture is smooth
 - [ ] Version only in the Options menu (no label in the toolbar); the tip size number stays straight on the selected tip
+
+## v23 batch
+- [ ] Palette colors are short (#rgb): the picker snaps to them; old colors are gone, defaults back (#000 follows the page)
+- [ ] Tip menu: Ink = Solid / Overlay (/ Glow on the ballpoint). Tip buttons: solid = color with a black edge, overlay = see-through, glow = glowing dot
+- [ ] Glow tip: ONE stroke (one undo, one lasso item) drawn as center + ring 4× + haze 8×; the haze is the ring color itself (no lightening/darkening); center color in the tip menu
+- [ ] Object eraser: the stroke falls apart into dots that shrink away in ½ s (no fade)
+- [ ] Eraser tips for markers only look like a yellow marker; precise tip: "Take leftovers up to" and "Fill edge precision" sliders work
+- [ ] Media tool (one button): cursor / +text / +image / +screenshot; tap media with the cursor to select, again to edit; selected = editor bar (Done, font list, size, B/I/U, center, magnet, delete)
+- [ ] Text: several fonts, B/I/U on a selection while typing, centered lines (also in PDF export)
+- [ ] Pan / pinch: the view slides slightly after the fingers (smooth, no jitter), flings bounce softly at the edges; no snap to another place on release
+- [ ] Zooming far out of a freshly opened long note: no stutter; pages blurry at first, sharp after a moment; memory (debug panel tileMB) drops when far out
+- [ ] Page view: actions are icons; Paste is only in the + (new page) sheet; Paper sheet: profiles (Light, Dark, +), Apply for existing pages
+- [ ] Photographed pages: the contrast button runs as taken → black & white → negative (page turns dark profile); PDF export shows the filter
+- [ ] Editor always inside the Obsidian tab: no back button, no Notes and tabs sheet, no "Write inside the tab" switch

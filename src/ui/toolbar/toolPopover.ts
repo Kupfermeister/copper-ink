@@ -1,21 +1,34 @@
-import { hexToHsv, hsvToHex } from '../../core/color.ts';
-import { formatPaint, parsePaint } from '../../core/paint.ts';
+import { hexToHsv, hsvToHex, shortHex } from '../../core/color.ts';
 import { AUTO_INK } from '../../core/theme.ts';
-import type { Paint } from '../../core/types.ts';
-import type { EraseMode, TipPreset, ToolSettings } from '../../settings/types.ts';
+import type { EraseMode, InkType, TipPreset, ToolSettings } from '../../settings/types.ts';
 import { colorSource, DEFAULT_INK_TOOLS, SHAPE_TOOLS, SIZE_RANGE } from '../../tools/builtin.ts';
 import type { ToolId } from '../../tools/tool.ts';
 import { createColorPicker } from '../colorPicker.ts';
-import { el, fmt1, segmented, slider } from './controls.ts';
+import { el, fmt1, iconSegmented, segmented, slider } from './controls.ts';
 import { armedItem, section } from './menuPopover.ts';
-import { COLOR_TYPES, DEFAULT_GLOW_RING, PEN_COLOR_TYPES, tipVars, type ColorType } from './options.ts';
+import { INK_TYPES, PEN_INK_TYPES, tipVars } from './options.ts';
 import type { ToolbarCtx } from './toolbar.ts';
+
+/** Tools whose tips carry an ink type (solid / overlay, and glow for the ballpoint). */
+const INK_TOOLS: ReadonlySet<ToolId> = new Set(['pen', 'highlighter', 'fill']);
+const inkOf = (t: { ink?: InkType } | undefined): InkType => t?.ink ?? 'normal';
+/** Precise eraser defaults: no leftovers taken along, 32 points per turn round a cut fill. */
+export const DEFAULT_CRUMBS = 0;
+export const DEFAULT_FILL_STEPS = 32;
 
 /** Is this preset what the tool currently draws with? */
 export function isCurrentTip(id: ToolId, t: TipPreset, ts: ToolSettings): boolean {
   if (Math.abs(t.size - ts.size) > 1e-6) return false;
   if (id === 'eraser')
-    return (t.erase ?? 'object') === (ts.eraseMode ?? 'object') && !!t.markers === !!ts.eraseMarkers;
+    return (
+      (t.erase ?? 'object') === (ts.eraseMode ?? 'object') &&
+      !!t.markers === !!ts.eraseMarkers &&
+      (t.crumbs ?? DEFAULT_CRUMBS) === (ts.eraseCrumbs ?? DEFAULT_CRUMBS) &&
+      (t.fillSteps ?? DEFAULT_FILL_STEPS) === (ts.eraseFillSteps ?? DEFAULT_FILL_STEPS)
+    );
+  if (inkOf(t) !== inkOf(ts.tip)) return false;
+  if (inkOf(t) === 'glow' && (t.core ?? '#fff') !== (ts.tip?.core ?? '#fff')) return false;
+  if (id === 'fill') return true;
   const shape = ts.tip?.shape ?? 'round';
   return shape !== t.shape
     ? false
@@ -25,17 +38,43 @@ export function isCurrentTip(id: ToolId, t: TipPreset, ts: ToolSettings): boolea
 
 /** Makes the tool draw with a tip preset. */
 export function useTip(ctx: ToolbarCtx, id: ToolId, t: TipPreset): void {
-  if (id === 'eraser') ctx.setTool(id, { size: t.size, eraseMode: t.erase ?? 'object', eraseMarkers: !!t.markers });
-  else if (id === 'fill') ctx.setTool(id, { size: t.size });
-  else ctx.setTool(id, { size: t.size, tip: { shape: t.shape, angle: t.angle, thin: t.thin, follow: false } });
+  if (id === 'eraser')
+    ctx.setTool(id, {
+      size: t.size,
+      eraseMode: t.erase ?? 'object',
+      eraseMarkers: !!t.markers,
+      eraseCrumbs: t.crumbs ?? DEFAULT_CRUMBS,
+      eraseFillSteps: t.fillSteps ?? DEFAULT_FILL_STEPS,
+    });
+  else {
+    const tip = { shape: t.shape, angle: t.angle, thin: t.thin, follow: false, ink: inkOf(t) };
+    ctx.setTool(id, { size: t.size, tip: inkOf(t) === 'glow' ? { ...tip, core: t.core ?? '#fff' } : tip });
+  }
 }
 
 const eraseLabel = (t: TipPreset): string =>
   `${(t.erase ?? 'object') === 'precise' ? 'Precise eraser' : 'Stroke eraser'}${t.markers ? ', markers only' : ''}`;
+const INK_LABEL: Record<InkType, string> = { normal: '', overlay: ' overlay', glow: ' glow' };
 export const tipLabel = (id: ToolId, t: TipPreset): string =>
-  id === 'eraser' ? `${eraseLabel(t)} ${fmt1(t.size)}` : `${t.shape === 'round' ? 'Ball' : 'Chisel'} ${fmt1(t.size)}`;
+  id === 'eraser'
+    ? `${eraseLabel(t)} ${fmt1(t.size)}`
+    : `${t.shape === 'round' ? 'Ball' : 'Chisel'}${INK_LABEL[inkOf(t)]} ${fmt1(t.size)}`;
 
-/** Edits one tip: ball = size; chisel = wide, thin, angle. Eraser: size and what it erases. */
+const INK_HINT: Record<InkType, string> = {
+  normal: 'Solid: covers what is below it, like a pen.',
+  overlay:
+    'Overlay: like a highlighter, it darkens light paper and lights up dark paper, so it never hides what is below.',
+  glow: 'Glow: one stroke drawn three times: the center color on top, a ring four times as wide under all ink and a see-through haze eight times as wide below that.',
+};
+
+/** The tip preview's look: its ink type and the colors it would draw with (see the [data-ink] rules). */
+export function styleTipPreview(node: HTMLElement, t: TipPreset, color: string): void {
+  node.dataset.ink = inkOf(t);
+  node.style.setProperty('--tip-color', color);
+  node.style.setProperty('--tip-core', t.core ?? '#fff');
+}
+
+/** Edits one tip: ball = size; chisel = wide, thin, angle; how it lays its color down. Eraser: size and what it erases. */
 export function buildTipMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HTMLElement): void {
   const max = SIZE_RANGE[id]?.[1] ?? 40;
   const min = SIZE_RANGE[id]?.[0] ?? 0.3;
@@ -53,7 +92,10 @@ export function buildTipMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HTML
   const preview = el('div', 'pn-tipbig');
   const drawPreview = (): void => {
     for (const [k, v] of Object.entries(tipVars(cur(), max, 64))) preview.style.setProperty(k, v);
-    if (id === 'eraser') preview.dataset.erase = cur().erase ?? 'object';
+    if (id === 'eraser') {
+      preview.dataset.erase = cur().erase ?? 'object';
+      preview.toggleAttribute('data-markers', !!cur().markers);
+    } else styleTipPreview(preview, cur(), ctx.tools()[id]?.color ?? AUTO_INK);
   };
   drawPreview();
   const controls = el('div', 'pn-field');
@@ -84,48 +126,104 @@ export function buildTipMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HTML
   const wrap = el('div', 'pn-tipbig-wrap');
   wrap.append(preview);
   p.append(wrap);
-  if (SHAPE_TOOLS.has(id)) {
-    p.append(
-      segmented<TipPreset['shape']>(
+  const shapeRow = SHAPE_TOOLS.has(id)
+    ? segmented<TipPreset['shape']>(
         [
           ['round', 'Ball'],
           ['nib', 'Chisel'],
         ],
         cur().shape,
         (shape) => {
-          apply(
-            shape === 'nib' ? { shape, thin: Math.max(0.4, cur().size / 4), angle: cur().angle || 35 } : { shape },
-          );
+          apply(shape === 'nib' ? { shape, thin: Math.max(0.4, cur().size / 4), angle: cur().angle || 35 } : { shape });
           sync();
         },
-      ),
+      )
+    : null;
+  if (INK_TOOLS.has(id)) {
+    const hint = el('div', 'pn-menu-hint', INK_HINT[inkOf(cur())]);
+    // A glow tip: its core color (the palette color is the ring).
+    const core = el('div', 'pn-field pn-glow-core');
+    const corePicker = createColorPicker(
+      cur().core ?? '#fff',
+      (hex) => apply({ core: hex }),
+      () => {},
     );
-  }
-  if (id === 'eraser') {
+    core.append(el('div', 'pn-menu-label', 'Center color'), corePicker.el);
+    const showGlow = (): void => {
+      const glow = inkOf(cur()) === 'glow';
+      core.hidden = !glow;
+      if (shapeRow) shapeRow.hidden = glow;
+    };
     p.append(
-      section('Erases'),
-      segmented<EraseMode>(
-        [
-          ['object', '● Whole strokes'],
-          ['precise', '◎ Precisely'],
-        ],
-        cur().erase ?? 'object',
-        (erase) => apply({ erase }),
-      ),
-      segmented<'all' | 'markers'>(
-        [
-          ['all', 'All ink'],
-          ['markers', 'Markers only'],
-        ],
-        cur().markers ? 'markers' : 'all',
-        (v) => apply({ markers: v === 'markers' }),
+      section('Ink'),
+      iconSegmented(id === 'pen' ? PEN_INK_TYPES : INK_TYPES, inkOf(cur()), (ink) => {
+        hint.textContent = INK_HINT[ink];
+        // Glow is drawn with a ball only.
+        apply(ink === 'glow' ? { ink, shape: 'round', core: cur().core ?? '#fff' } : { ink });
+        showGlow();
+        sync();
+      }),
+      hint,
+      core,
+    );
+    showGlow();
+  }
+  if (shapeRow) p.append(shapeRow);
+  if (id === 'eraser') {
+    const precise = el('div', 'pn-field');
+    const showPrecise = (): void => {
+      precise.hidden = (cur().erase ?? 'object') !== 'precise';
+    };
+    precise.append(
+      slider(
+        'Take leftovers up to',
+        0,
+        60,
+        2,
+        cur().crumbs ?? DEFAULT_CRUMBS,
+        (v) => (v === 0 ? 'off' : `${Math.round(v)} px`),
+        (v) => apply({ crumbs: v }),
       ),
       el(
         'div',
         'pn-menu-hint',
-        'Whole strokes: everything the eraser touches disappears. Precisely: cuts the ink exactly at the eraser edge (fills keep an outline around it). Markers only: pen ink stays.',
+        'Pieces of a cut stroke this short (on screen) are erased with it, so no crumbs stay behind.',
       ),
+      slider(
+        'Fill edge precision',
+        8,
+        96,
+        4,
+        cur().fillSteps ?? DEFAULT_FILL_STEPS,
+        (v) => String(Math.round(v)),
+        (v) => apply({ fillSteps: v }),
+      ),
+      el('div', 'pn-menu-hint', 'How closely the new edge of a cut fill follows the round eraser (points per turn).'),
     );
+    p.append(
+      section('Erases'),
+      iconSegmented<EraseMode>(
+        [
+          ['object', 'wave', 'Whole strokes'],
+          ['precise', 'scissors', 'Precisely'],
+        ],
+        cur().erase ?? 'object',
+        (erase) => {
+          apply({ erase });
+          showPrecise();
+        },
+      ),
+      iconSegmented<'all' | 'markers'>(
+        [
+          ['all', 'pen', 'All ink'],
+          ['markers', 'highlighter', 'Markers only'],
+        ],
+        cur().markers ? 'markers' : 'all',
+        (v) => apply({ markers: v === 'markers' }),
+      ),
+      precise,
+    );
+    showPrecise();
   }
   p.append(controls);
   sync();
@@ -145,26 +243,12 @@ export function buildTipMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HTML
   );
 }
 
-const COLOR_TYPE_HINT: Record<ColorType, string> = {
-  normal: 'Covers what is below it, like a pen.',
-  overlay:
-    'Like a highlighter: it darkens light paper (multiply) and lights up dark paper (add), so it never hides what is below. Overlapping strokes never get stronger.',
-  glow: 'A glowing line: the center color on top of all ink, a ring twice as wide below all ink, and a see-through haze three times as wide below that.',
-};
-const colorTypeOf = (p: Paint): ColorType =>
-  p.ring ? 'glow' : p.overlay || p.blend !== 'normal' ? 'overlay' : 'normal';
-/** Perceived lightness of #rrggbb in [0, 1]. */
-const lightness = (hex: string): number => {
-  const n = parseInt(hex.slice(1, 7), 16) || 0;
-  return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255;
-};
-
-/** Edits one color: an inline picker and how the color paints. */
+/** Edits one palette color (short "#rgb") with an inline picker. How it goes down is up to the tip. */
 export function buildColorMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HTMLElement): void {
   const { deps } = ctx;
   /** The lasso edits the pen's colors. */
   const src = colorSource(id);
-  const paint = (): Paint => parsePaint(ctx.presets()[src].colors[index] ?? ctx.tools()[id].color);
+  const color = (): string => ctx.presets()[src].colors[index] ?? ctx.tools()[id].color;
   // Dragging the picker fires on every pointer move: settings are written once per frame.
   let next: string | null = null;
   let raf = 0;
@@ -173,11 +257,8 @@ export function buildColorMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HT
     if (next === null || !p.isConnected) return;
     let v = next;
     next = null;
-    // Only the first pen color may be the page-following ink: elsewhere it becomes a fixed near-black.
-    if (index > 0 || !DEFAULT_INK_TOOLS.has(src)) {
-      const pp = parsePaint(v);
-      if (pp.hex.toLowerCase() === AUTO_INK && pp.blend === 'normal' && !pp.overlay) v = formatPaint({ ...pp, hex: '#121212' });
-    }
+    // Only the first pen color may be the page-following ink: elsewhere black becomes a fixed near-black.
+    if ((index > 0 || !DEFAULT_INK_TOOLS.has(src)) && v === AUTO_INK) v = '#111';
     const colors = ctx.presets()[src].colors.slice();
     const old = colors[index];
     colors[index] = v;
@@ -186,64 +267,19 @@ export function buildColorMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HT
     // Edited from the lasso: the pen keeps drawing with the edited color.
     if (src !== id && ctx.tools()[src]?.color === old) ctx.setTool(src, { color: v });
   };
-  const change = (patch: Partial<Paint>): void => {
-    next = formatPaint({ ...(next ? parsePaint(next) : paint()), ...patch });
-    if (!raf) raf = window.requestAnimationFrame(commit);
-  };
   p.classList.add('pn-color-pop');
-  /** Glow colors: which of the two the picker edits. */
-  let part: 'core' | 'ring' = 'core';
-  const now = (): Paint => (next ? parsePaint(next) : paint());
   const picker = createColorPicker(
-    paint().hex,
-    (hex) => change(part === 'ring' ? { ring: hex } : { hex }),
+    color(),
+    (hex) => {
+      next = shortHex(hex) ?? hex;
+      if (!raf) raf = window.requestAnimationFrame(commit);
+    },
     () => {
-      deps.onColor?.(next ?? formatPaint(paint()));
+      deps.onColor?.(next ?? color());
     },
   );
-  const parts = segmented<'core' | 'ring'>(
-    [
-      ['core', 'Center'],
-      ['ring', 'Ring'],
-    ],
-    part,
-    (v) => {
-      part = v;
-      const cur = now();
-      picker.set(v === 'ring' ? (cur.ring ?? cur.hex) : cur.hex);
-    },
-  );
-  parts.hidden = colorTypeOf(paint()) !== 'glow';
-  const hint = el('div', 'pn-menu-hint', COLOR_TYPE_HINT[colorTypeOf(paint())]);
   p.append(
     picker.el,
-    parts,
-    section('Color type'),
-    segmented(src === 'pen' ? PEN_COLOR_TYPES : COLOR_TYPES, colorTypeOf(paint()), (type) => {
-      hint.textContent = COLOR_TYPE_HINT[type];
-      const cur = now();
-      if (type === 'glow') {
-        // A light color stays the center; a darker one becomes the ring round a white center.
-        const light = lightness(cur.hex) > 0.75;
-        change({
-          hex: light ? cur.hex : '#ffffff',
-          ring: cur.ring ?? (light ? DEFAULT_GLOW_RING : cur.hex),
-          blend: 'normal',
-          overlay: false,
-        });
-      } else
-        change(
-          type === 'overlay'
-            ? { blend: 'multiply', overlay: true, ring: undefined }
-            : { blend: 'normal', overlay: false, ring: undefined },
-        );
-      parts.hidden = type !== 'glow';
-      part = 'core';
-      picker.set(now().hex);
-      for (const [i, b] of Array.from(parts.children).entries()) b.classList.toggle('is-active', i === 0);
-      deps.onColor?.(next!);
-    }),
-    hint,
     armedItem(
       ctx.closePopover,
       'trash',
@@ -283,10 +319,8 @@ export function buildLassoMenu(ctx: ToolbarCtx, p: HTMLElement): void {
 /** Adds a color right away (the current one, hue turned a bit so it is visibly new) and opens its editor. */
 export function addColor(ctx: ToolbarCtx, id: ToolId): void {
   const src = colorSource(id);
-  const cur = parsePaint(ctx.tools()[id].color);
-  const hsv = hexToHsv(cur.hex) ?? { h: 0, s: 0, v: 0 };
-  const hex = hsvToHex(hsv.s < 0.1 ? { h: 210, s: 0.7, v: 0.85 } : { ...hsv, h: (hsv.h + 40) % 360 });
-  const v = formatPaint({ hex, blend: cur.blend });
+  const hsv = hexToHsv(ctx.tools()[id].color) ?? { h: 0, s: 0, v: 0 };
+  const v = shortHex(hsvToHex(hsv.s < 0.1 ? { h: 210, s: 0.7, v: 0.85 } : { ...hsv, h: (hsv.h + 40) % 360 })) ?? '#26d';
   const at = ctx.presets()[src].colors.length;
   ctx.setPresets(src, { colors: [...ctx.presets()[src].colors, v] });
   ctx.setTool(id, { color: v });

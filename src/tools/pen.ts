@@ -1,13 +1,13 @@
 // Ballpoint, highlighter or fill pen. No pressure: width comes from the tool size and tip.
-// A glow color ("#core+#ring", ballpoint only) draws three ordinary strokes at once (stored as such): the core on the
-// normal layer, the ring twice as wide on the glow layer under all normal ink, and a see-through haze three times as
-// wide further down (multiplied on light paper, added on dark paper).
+// The tip decides how the color goes down (solid, overlay or glow). A glow tip draws ONE stroke "#core+#ring" that
+// the renderer paints three times: the core on the normal layer, the ring 4× as wide under all normal ink, and a
+// see-through haze 8× as wide below that.
 import { AddItemsCommand } from '../core/commands/ink.ts';
-import { glowHaze, parsePaint } from '../core/paint.ts';
+import { inkPaint } from '../core/paint.ts';
 import { LiveStroke } from '../core/ink/liveStroke.ts';
 import { locate, pageOrigin, pageRect } from '../core/layout.ts';
 import type { StrokeSpec } from '../core/paint.ts';
-import { isDark, resolvePaint, themeOf } from '../core/theme.ts';
+import { resolvePaint, themeOf } from '../core/theme.ts';
 import type { BrushKind, Point, StrokeItem } from '../core/types.ts';
 import type { StrokeTuning } from '../settings/types.ts';
 import { encodeItems } from '../storage/inkCodec.ts';
@@ -15,17 +15,6 @@ import type { IconName } from './kit/icons.ts';
 import { storedTip, turnedTip } from './pen/fitting.ts';
 import { StrokeInk } from './pen/strokeInk.ts';
 import type { InputPoint, Tool, ToolContext, ToolId } from './tool.ts';
-
-/** A glow color's three strokes, bottom to top: haze (3×), ring (2×) and core (the tool width). */
-export function glowSpecs(core: string, ring: string, width: number, darkPaper: boolean): StrokeSpec[] {
-  const ball = (w: number) => storedTip({ shape: 'round', angle: 0, thin: w, follow: false });
-  const q = (w: number): number => Math.round(w * 16) / 16;
-  return [
-    { brush: 'pen', color: glowHaze(ring, darkPaper), width: q(width * 3), tip: ball(q(width * 3)) },
-    { brush: 'pen', color: `${parsePaint(ring).hex}/glow`, width: q(width * 2), tip: ball(q(width * 2)) },
-    { brush: 'pen', color: parsePaint(core).hex, width, tip: ball(width) },
-  ];
-}
 
 export interface PenTool extends Tool {
   /** Last stored stroke and the origin of its page (debug panel). */
@@ -42,7 +31,7 @@ export function createPenTool(
   label: string,
   icon: IconName,
 ): PenTool {
-  /** The stroke being drawn: one ink, or a glow color's three. */
+  /** The stroke being drawn (a group of one; kept as a group so commits stay in drawing order). */
   let current: StrokeInk[] | null = null;
   const pending: StrokeInk[][] = [];
   const tuning = (): StrokeTuning => ctx.settings().stroke;
@@ -102,12 +91,11 @@ export function createPenTool(
       if (!at) return;
       const ts = ctx.toolSettings(id);
       const theme = themeOf(at.page);
-      const color = resolvePaint(ts.color, theme);
+      const glow = brush === 'pen' && ts.tip?.ink === 'glow';
+      const color = resolvePaint(inkPaint(ts.color, ts.tip?.ink, ts.tip?.core), theme);
       const width = Math.round(ts.size * 16) / 16;
-      const glow = brush === 'pen' ? parsePaint(color).ring : undefined;
-      const specs: StrokeSpec[] = glow
-        ? glowSpecs(color, glow, width, isDark(theme))
-        : [{ brush, color, width, tip: storedTip(brush === 'fill' ? undefined : turnedTip(ts.tip, ctx.vp.turned)) }];
+      const tip = brush === 'fill' ? undefined : glow ? { shape: 'round' as const, angle: 0, thin: width, follow: false } : turnedTip(ts.tip, ctx.vp.turned);
+      const specs: StrokeSpec[] = [{ brush, color, width, tip: storedTip(tip) }];
       const group = specs.map(
         (spec) =>
           new StrokeInk(

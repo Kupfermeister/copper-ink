@@ -12,6 +12,14 @@ export const RUBBER_PX = 130;
 export const RUBBER_ZOOM = 0.3;
 /** Time constant of the glide back inside the limits, ms. */
 export const SETTLE_MS = 70;
+/**
+ * Smoothed camera (setSmooth): the fingers move a target and the view slides after it. The lag shrinks with the square
+ * of the gap, so small jitter is smoothed away while big, fast moves are followed almost at once.
+ */
+export const SMOOTH_TAU_MS = 34;
+export const SMOOTH_GAP_PX = 28;
+/** The glide back inside the limits (the rubber band letting go). */
+export const RUBBER_BACK_MS = 110;
 /** Zoomed out as far as allowed, a page is this share of its fit-to-width size. */
 export const MIN_ZOOM_SHARE = 0.08;
 /** Largest zoom factor a single pinch / wheel event may apply. */
@@ -102,7 +110,59 @@ export function createViewport(doc: InkDoc) {
   function update(nx: number, ny: number, nz: number, resized = false): void {
     nz = clamp(nz, minZoom(), limits.max);
     const r = ranges(nz);
+    stopChase();
     store(clamp(nx, r.x0, r.x1), clamp(ny, r.y0, r.y1), nz, resized);
+    tx = x;
+    ty = y;
+    tz = zoom;
+  }
+
+  /* The smoothed camera: (tx, ty, tz) is where input wants the view; the view chases it every frame. */
+  let smooth = false;
+  let tx = 0;
+  let ty = 0;
+  let tz = 1;
+  let chaseRaf = 0;
+  let chaseT = 0;
+  /** The chase is the glide back inside the limits (slower, like a rubber band letting go). */
+  let returning = false;
+  function stopChase(): void {
+    if (chaseRaf) window.cancelAnimationFrame(chaseRaf);
+    chaseRaf = 0;
+    returning = false;
+  }
+  function chaseStep(now: number): void {
+    const dt = Math.min(Math.max(now - chaseT, 1), 50);
+    chaseT = now;
+    const gap = Math.hypot(tx - x, ty - y) * zoom + Math.abs(Math.log(tz / zoom)) * Math.max(width, height) * 0.5;
+    const tau = returning ? RUBBER_BACK_MS : SMOOTH_TAU_MS / (1 + (gap / SMOOTH_GAP_PX) ** 2);
+    const k = 1 - Math.exp(-dt / tau);
+    const done = gap < 0.15;
+    // Zoom in log space; x and y so that the screen point the zoom is about stays put.
+    const nz = done ? tz : zoom * (tz / zoom) ** k;
+    const fx = focus ? focus.x : width / 2;
+    const fy = focus ? focus.y : height / 2;
+    let nx = done ? tx : x + (tx - x) * k;
+    let ny = done ? ty : y + (ty - y) * k;
+    if (!done && nz !== zoom) {
+      // Where the target keeps the focus point, at the zoom reached now.
+      const ax = tx + fx / tz;
+      const ay = ty + fy / tz;
+      const bx = x + fx / zoom;
+      const by = y + fy / zoom;
+      nx = bx + (ax - bx) * k - fx / nz;
+      ny = by + (ay - by) * k - fy / nz;
+    }
+    store(nx, ny, nz);
+    if (done) {
+      chaseRaf = 0;
+      returning = false;
+    } else chaseRaf = window.requestAnimationFrame(chaseStep);
+  }
+  function chase(): void {
+    if (chaseRaf) return;
+    chaseT = performance.now();
+    chaseRaf = window.requestAnimationFrame(chaseStep);
   }
 
   /**
@@ -180,33 +240,72 @@ export function createViewport(doc: InkDoc) {
 
     panBy(dx: number, dy: number): void {
       if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+      if (smooth) {
+        returning = false;
+        const r = ranges(tz);
+        tx += rubber(tx, -dx / tz, r.x0, r.x1, tz, RUBBER_PX);
+        ty += rubber(ty, -dy / tz, r.y0, r.y1, tz, RUBBER_PX);
+        chase();
+        return;
+      }
       const r = ranges(zoom);
       store(
         x + rubber(x, -dx / zoom, r.x0, r.x1, zoom, RUBBER_PX),
         y + rubber(y, -dy / zoom, r.y0, r.y1, zoom, RUBBER_PX),
         zoom,
       );
+      tx = x;
+      ty = y;
+      tz = zoom;
     },
 
     zoomAt(screen: Point, factor: number): void {
       if (!(factor > 0) || !Number.isFinite(factor) || !Number.isFinite(screen.x) || !Number.isFinite(screen.y)) return;
       // One event never zooms by more than this (fingers merging or landing again can make the spread jump).
       factor = clamp(factor, 1 / MAX_ZOOM_STEP, MAX_ZOOM_STEP);
-      const lf = rubber(Math.log(zoom), Math.log(factor), Math.log(minZoom()), Math.log(limits.max), 1, RUBBER_ZOOM);
-      const nz = zoom * Math.exp(lf);
+      // Smooth: the zoom goes onto the target, and the view follows.
+      const z0 = smooth ? tz : zoom;
+      const x0 = smooth ? tx : x;
+      const y0 = smooth ? ty : y;
+      const lf = rubber(Math.log(z0), Math.log(factor), Math.log(minZoom()), Math.log(limits.max), 1, RUBBER_ZOOM);
+      const nz = z0 * Math.exp(lf);
       focus = { x: clamp(screen.x, 0, width), y: clamp(screen.y, 0, height) };
       // The zoom point is kept, but the view never leaves the pages by more than the rubber band.
       const r = ranges(nz);
       const m = RUBBER_PX / nz;
-      store(
-        clamp(x + screen.x / zoom - screen.x / nz, r.x0 - m, r.x1 + m),
-        clamp(y + screen.y / zoom - screen.y / nz, r.y0 - m, r.y1 + m),
-        nz,
-      );
+      const nx = clamp(x0 + screen.x / z0 - screen.x / nz, r.x0 - m, r.x1 + m);
+      const ny = clamp(y0 + screen.y / z0 - screen.y / nz, r.y0 - m, r.y1 + m);
+      if (smooth) {
+        returning = false;
+        tx = nx;
+        ty = ny;
+        tz = nz;
+        chase();
+        return;
+      }
+      store(nx, ny, nz);
+      tx = x;
+      ty = y;
+      tz = zoom;
     },
 
     settle(): void {
       stopSettle();
+      if (smooth) {
+        // Back inside the limits from where the view is heading, with the rubber band's softer glide.
+        const z = clamp(tz, minZoom(), limits.max);
+        const f = focus ?? { x: width / 2, y: height / 2 };
+        const rr = ranges(z);
+        const nx = clamp(tx + f.x / tz - f.x / z, rr.x0, rr.x1);
+        const ny = clamp(ty + f.y / tz - f.y / z, rr.y0, rr.y1);
+        if (nx === tx && ny === ty && z === tz) return;
+        tx = nx;
+        ty = ny;
+        tz = z;
+        returning = true;
+        chase();
+        return;
+      }
       const nz = clamp(zoom, minZoom(), limits.max);
       // Zooming back keeps the point under the fingers where it is (else the middle of the screen).
       const fx = focus ? focus.x : width / 2;
@@ -215,25 +314,47 @@ export function createViewport(doc: InkDoc) {
       const cx = x + fx / zoom - fx / nz;
       const cy = y + fy / zoom - fy / nz;
       const r = ranges(nz);
-      const tx = clamp(cx, r.x0, r.x1);
-      const ty = clamp(cy, r.y0, r.y1);
-      if (tx === x && ty === y && nz === zoom) return;
+      const gx = clamp(cx, r.x0, r.x1);
+      const gy = clamp(cy, r.y0, r.y1);
+      if (gx === x && gy === y && nz === zoom) return;
       let last = performance.now();
       const step = (now: number): void => {
         const k = 1 - Math.exp(-Math.min(now - last, 50) / SETTLE_MS);
         last = now;
-        const done = Math.hypot(tx - x, ty - y) * zoom < 0.2 && Math.abs(nz / zoom - 1) < 5e-4;
-        store(done ? tx : x + (tx - x) * k, done ? ty : y + (ty - y) * k, done ? nz : zoom * (nz / zoom) ** k);
+        const done = Math.hypot(gx - x, gy - y) * zoom < 0.2 && Math.abs(nz / zoom - 1) < 5e-4;
+        store(done ? gx : x + (gx - x) * k, done ? gy : y + (gy - y) * k, done ? nz : zoom * (nz / zoom) ** k);
         settleRaf = done ? 0 : window.requestAnimationFrame(step);
       };
       settleRaf = window.requestAnimationFrame(step);
     },
 
-    stopSettle,
+    /** Stops the view where it is (the settle glide, and the smooth chase too). */
+    stopSettle(): void {
+      stopSettle();
+      if (chaseRaf) {
+        stopChase();
+        tx = x;
+        ty = y;
+        tz = zoom;
+      }
+    },
 
+    /** Input moves a target the view slides after (fingers, wheel, inertia); see SMOOTH_TAU_MS. */
+    setSmooth(on: boolean): void {
+      smooth = on;
+      if (!on) {
+        stopChase();
+        tx = x;
+        ty = y;
+        tz = zoom;
+      }
+    },
+
+    /** Out of the limits, judged where the view is heading. */
     outOfBounds(): boolean {
-      const r = ranges(zoom);
-      return x < r.x0 || x > r.x1 || y < r.y0 || y > r.y1 || zoom < minZoom() || zoom > limits.max;
+      const [ax, ay, az] = smooth ? [tx, ty, tz] : [x, y, zoom];
+      const r = ranges(az);
+      return ax < r.x0 || ax > r.x1 || ay < r.y0 || ay > r.y1 || az < minZoom() || az > limits.max;
     },
 
     get(): ViewState {

@@ -14,7 +14,7 @@ import { createLassoTool } from '../tools/lasso.ts';
 import type { ObjectsTool } from '../tools/objects.ts';
 import { createToolRegistry } from '../tools/registry.ts';
 import type { Tool } from '../tools/tool.ts';
-import { openBrowser, type BrowserFiles } from '../ui/browser.ts';
+import type { BrowserFiles } from '../ui/files.ts';
 import { createDebugPanel, type DebugPanel } from '../ui/debug/panel.ts';
 import { createNotesTree } from '../ui/tree.ts';
 import { createToolbar } from '../ui/toolbar/toolbar.ts';
@@ -61,14 +61,14 @@ export interface EditorApi {
   destroy(): void;
 }
 
-const isObjectsTool = (t: Tool | undefined): t is ObjectsTool => !!t && 'imageTool' in t && 'tapAt' in t;
+const isObjectsTool = (t: Tool | undefined): t is ObjectsTool => !!t && 'capture' in t && 'tapAt' in t;
 
 export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHost): EditorApi {
   const { debug, platform } = host;
   const settings = host.getSettings.bind(host);
   const updateSettings = host.updateSettings.bind(host);
   const root = document.createElement('div');
-  root.className = host.windowed ? 'pn-editor pn-windowed' : 'pn-editor';
+  root.className = 'pn-editor pn-windowed';
   root.tabIndex = -1;
   const focusRoot = (): void => {
     if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
@@ -81,11 +81,12 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
   scrim.className = 'pn-scrim';
   root.appendChild(scrim);
   container.appendChild(root);
-  if (!host.windowed) document.body.classList.add('pn-editing');
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   setTurned(doc, settings().orientation !== 'portrait', settings().orientation === 'right');
 
   const vp = createViewport(doc);
+  // Fingers, wheel and flings move a target the view slides after (slightly smoothed, rubber band at the edges).
+  vp.setSmooth(true);
   const renderer = createRenderer(stage, doc, vp, settings, debug);
   const history = createHistory(doc);
   const registry = createToolRegistry();
@@ -191,7 +192,6 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
     updateSettings,
     platform,
     title: host.title,
-    onBack: () => void back(),
     onUndo: () => undo(),
     onRedo: () => redo(),
     setOrientation: (o) => {
@@ -211,7 +211,6 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
       lasso.recolor(color);
       objects.recolor(color);
     },
-    openFiles: files ? () => openBrowser(root, files, files.folder) : undefined,
     objectOptions: { key: () => objects.optionsKey(), build: (into) => objects.buildOptions(into) },
     addImage: () => {
       objects.addImage(root, currentPageId()).catch((e) => debug.error('Adding the image failed', e));
@@ -219,7 +218,6 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
   });
   const offTree = files ? createNotesTree(toolbar.corner, root, files) : null;
   objects.onChanged = () => toolbar.refresh();
-  objects.switchTo = (id) => registry.setActive(id);
   const fx = createUndoFx({ layer: root, root, doc, history, vp, react: (k, ok) => toolbar.react(k, ok) });
   const pageMode: PageMode = createPageMode({
     root,
@@ -231,6 +229,7 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
     host,
     fx: () => fx,
     settings,
+    updateSettings,
     beforeChange: () => toolbar.beforeMorph(),
     onChange(active) {
       if (active) {
@@ -251,7 +250,7 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
   });
   function syncFingerCapture(): void {
     const t = registry.active();
-    if (t === objects || t === objects.imageTool) router.setFingerCapture((p) => objects.capture(p));
+    if (t === objects) router.setFingerCapture((p) => objects.capture(p));
     else if (t.fingerCapture) router.setFingerCapture((p) => t.fingerCapture?.(p) ?? null);
     else router.setFingerCapture(null);
   }
@@ -291,7 +290,7 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
   const keys = createKeyHandler({ registry, lasso, toolbar, pageMode, undo: () => undo(), redo: () => redo(), back });
   // WINDOWED (experimental, v18): beside other tabs, keys typed elsewhere are not for the ink.
   const onKey = (e: KeyboardEvent): void => {
-    if (host.windowed && !root.contains(document.activeElement)) return;
+    if (!root.contains(document.activeElement)) return;
     keys(e);
   };
   const onPaste = createPasteHandler(root, (file) => {
@@ -328,7 +327,7 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
         const link = pageMode.active ? null : objects.linkAtScreen(pts[0]);
         if (link && host.openLink) host.openLink(link);
         else if (pageMode.active) pageMode.tap(pts[0]);
-        else if (registry.active() === objects || registry.active() === objects.imageTool) objects.tapAt(pts[0]);
+        else if (registry.active() === objects) objects.tapAt(pts[0]);
         else gestures.singleTap(pts[0]);
       } else gestures.run(fingers === 2 ? g.twoFinger : g.threeFinger, pts);
     }),

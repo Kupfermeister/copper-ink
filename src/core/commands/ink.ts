@@ -1,5 +1,6 @@
 import type { Command, InkDoc, Item, RemovedEntry, StrokeItem } from '../types.ts';
 import { computeStrokeBBox } from '../ink/shape.ts';
+import { inkWidth } from '../paint.ts';
 
 /** Appends items on top of a page. Redo re-appends the same item objects. */
 export class AddItemsCommand implements Command {
@@ -105,7 +106,7 @@ export function transformStroke(s: StrokeItem, dx: number, dy: number, color = s
       knots[i] += mx;
       knots[i + 1] += my;
     }
-  return { ...s, color, knots, bbox: computeStrokeBBox(knots, s.corners, s.width) };
+  return { ...s, color, knots, bbox: computeStrokeBBox(knots, s.corners, inkWidth(color, s.width)) };
 }
 
 /** A stroke's knot grid, doc units. */

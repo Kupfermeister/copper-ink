@@ -2,7 +2,7 @@ import { RemoveItemsCommand } from '../core/commands/ink.ts';
 import { Emitter } from '../core/emitter.ts';
 import { inflateRect, unionRect } from '../core/geometry.ts';
 import { pageOrigin } from '../core/layout.ts';
-import { BLEND_ORDER, blendOf } from '../core/paint.ts';
+import { BLEND_ORDER, inkLayers } from '../core/paint.ts';
 import type { InkLayer, LiveInk, Point, Rect, StrokeItem, Unsub } from '../core/types.ts';
 import { itemShape, paintItem } from '../render/strokes.ts';
 import { commitMoveAcross, deleteMarkers, duplicateSelection, hasMarkers } from './lasso/actions.ts';
@@ -73,7 +73,7 @@ export class MoveInk implements LiveInk {
     return this.shown ?? this.rect();
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, _vp?: unknown, layer: InkLayer = this.layer): void {
     const o = this.offset();
     for (const m of this.items) {
       ctx.save();
@@ -84,7 +84,7 @@ export class MoveInk implements LiveInk {
         ctx.clip();
       }
       ctx.translate(m.origin.x + o.x, m.origin.y + o.y);
-      paintItem(ctx, m.item);
+      paintItem(ctx, m.item, layer);
       ctx.restore();
     }
   }
@@ -183,11 +183,13 @@ export function createLassoTool(ctx: ToolContext): LassoTool {
   function startMovers(): void {
     const byLayer = new Map<InkLayer, Moving[]>();
     for (const s of selectedStrokes(st)) {
-      const l = blendOf(s.item.color);
-      let list = byLayer.get(l);
-      if (!list) byLayer.set(l, (list = []));
-      // No page clip: a drag may carry ink onto another page.
-      list.push({ item: s.item, origin: pageOrigin(ctx.doc, s.index), clip: null });
+      // A glow stroke moves on each of its layers.
+      for (const l of inkLayers(s.item.color)) {
+        let list = byLayer.get(l);
+        if (!list) byLayer.set(l, (list = []));
+        // No page clip: a drag may carry ink onto another page.
+        list.push({ item: s.item, origin: pageOrigin(ctx.doc, s.index), clip: null });
+      }
     }
     movers = BLEND_ORDER.filter((l) => byLayer.has(l)).map((l) => new MoveInk(l, byLayer.get(l) ?? [], snapped));
     for (const m of movers) ctx.renderer.addLive(m);

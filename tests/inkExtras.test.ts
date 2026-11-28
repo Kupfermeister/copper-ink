@@ -1,12 +1,14 @@
-// Fill erasing keeps outlines round the eraser (and never blows up); glow colors are three plain strokes on their
-// own layers; settings v22 folds the glow pen into the ballpoint.
+// Fill erasing keeps outlines round the eraser (and never blows up); a glow stroke is one stroke painted on three
+// layers; palette colors are short; settings v23 drops the old colors.
 import { describe, expect, it } from 'vitest';
 import { cutFill } from '../src/core/ink/fillCut.ts';
-import { BLEND_ORDER, formatPaint, glowHaze, parsePaint } from '../src/core/paint.ts';
+import { expandHex, shortHex } from '../src/core/color.ts';
+import { BLEND_ORDER, formatPaint, inkLayers, inkPaint, inkWidth, layerStyle, parsePaint } from '../src/core/paint.ts';
+import { resolvePaint, THEMES } from '../src/core/theme.ts';
+import { DEFAULT_SETTINGS } from '../src/settings/defaults.ts';
 import { mergeSettings } from '../src/settings/migrate.ts';
 import { decodeDoc } from '../src/storage/decode.ts';
 import { encodeDoc } from '../src/storage/encode.ts';
-import { glowSpecs } from '../src/tools/pen.ts';
 import { randomDoc } from './helpers/randomDoc.ts';
 import { rng } from './helpers/reference.ts';
 
@@ -68,25 +70,44 @@ describe('glow colors', () => {
     expect(formatPaint(p)).toBe('#ffffff+#8b5cf6');
   });
 
-  it('draw the core, a ring twice and a haze three times as wide, ring and haze under normal ink', () => {
-    const [haze, ring, core] = glowSpecs('#ffffff+#8b5cf6', '#8b5cf6', 2, false);
-    expect([haze.width, ring.width, core.width]).toEqual([6, 4, 2]);
-    expect(core.color).toBe('#ffffff');
-    expect(ring.color).toBe('#8b5cf6/glow');
-    const order = (c: string) => BLEND_ORDER.indexOf(parsePaint(c).blend);
-    expect(order(haze.color)).toBeLessThan(order(ring.color));
-    expect(order(ring.color)).toBeLessThan(order(core.color));
+  it('one glow stroke paints a core, a ring 4× and a haze 8× as wide, ring and haze under normal ink', () => {
+    const c = '#ffffff+#8b5cf6';
+    const [haze, ring, core] = inkLayers(c);
+    expect([haze, ring, core]).toEqual(['glowmul', 'glow', 'normal']);
+    expect(layerStyle(c, 2, core)).toEqual({ hex: '#ffffff', width: 2 });
+    expect(layerStyle(c, 2, ring)).toEqual({ hex: '#8b5cf6', width: 8 });
+    // The haze is the ring color itself (the marker layer is see-through already).
+    expect(layerStyle(c, 2, haze)).toEqual({ hex: '#8b5cf6', width: 16 });
+    expect(inkWidth(c, 2)).toBe(16);
+    expect(BLEND_ORDER.indexOf(haze)).toBeLessThan(BLEND_ORDER.indexOf(ring));
+    expect(BLEND_ORDER.indexOf(ring)).toBeLessThan(BLEND_ORDER.indexOf(core));
   });
 
-  it('haze: lighter and multiplied on light paper, darker and added on dark paper', () => {
-    const light = glowHaze('#8b5cf6', false);
-    const dark = glowHaze('#8b5cf6', true);
-    expect(light.endsWith('/glowmul')).toBe(true);
-    expect(dark.endsWith('/glowadd')).toBe(true);
-    expect(parseInt(light.slice(1, 3), 16)).toBeGreaterThan(0x8b);
-    expect(parseInt(dark.slice(1, 3), 16)).toBeLessThan(0x8b);
+  it('a glow tip resolves per page: haze multiplied on light paper, added on dark paper', () => {
+    const glow = inkPaint('#85f', 'glow', '#fff');
+    expect(glow).toBe('#ffffff+#8855ff');
+    expect(resolvePaint(glow, THEMES.light)).toBe('#ffffff+#8855ff');
+    expect(resolvePaint(glow, THEMES.dark)).toBe('#ffffff+#8855ff/glowadd');
+    expect(inkLayers(resolvePaint(glow, THEMES.dark))[0]).toBe('glowadd');
+  });
+});
+
+describe('short palette colors', () => {
+  it('expand and round to one digit per channel', () => {
+    expect(expandHex('#eb0')).toBe('#eebb00');
+    expect(shortHex('#8b5cf6')).toBe('#85e');
+    expect(shortHex('#ffffff')).toBe('#fff');
   });
 
+  it('become stored paints through the tip ink type and the page', () => {
+    expect(resolvePaint(inkPaint('#000', 'normal'), THEMES.light)).toBe('#000000');
+    expect(resolvePaint(inkPaint('#000', 'normal'), THEMES.dark)).toBe('#ffffff');
+    expect(resolvePaint(inkPaint('#eb0', 'overlay'), THEMES.light)).toBe('#eebb00/multiply');
+    expect(resolvePaint(inkPaint('#eb0', 'overlay'), THEMES.dark)).toBe('#eebb00/add');
+  });
+});
+
+describe('glow strokes', () => {
   it('glow strokes survive the .ink format', () => {
     const doc = randomDoc(rng(7));
     const page = doc.pages[0]!;
@@ -99,14 +120,16 @@ describe('glow colors', () => {
   });
 });
 
-describe('settings v22', () => {
-  it('turns the glow pen colors into ballpoint glow colors', () => {
+describe('settings v22 + v23', () => {
+  it('ends with short default colors and a glow tip', () => {
     const s = mergeSettings({
       settingsVersion: 21,
       tools: { glow: { color: '#8b5cf6', size: 2, inner: '#ff4fd8' } },
       presets: { pen: { colors: ['#111111', '#2563eb'], tips: [] }, glow: { colors: ['#8b5cf6', '#22d3ee'], tips: [] } },
     });
-    expect(s.presets.pen.colors).toEqual(['#111111', '#2563eb', '#ff4fd8+#8b5cf6', '#ff4fd8+#22d3ee']);
-    expect(s.settingsVersion).toBe(22);
+    // v23 then drops the old colors again and gives the ballpoint a glow tip instead.
+    expect(s.presets.pen.colors).toEqual(DEFAULT_SETTINGS.presets.pen.colors);
+    expect(s.presets.pen.tips.some((t) => t.ink === 'glow')).toBe(true);
+    expect(s.settingsVersion).toBe(23);
   });
 });

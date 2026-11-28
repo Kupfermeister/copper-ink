@@ -1,7 +1,7 @@
 import type { Item, Rect, StrokeItem, Tip } from '../core/types.ts';
 import { strokeBeziers, strokePolyline } from '../core/ink/shape.ts';
 import { tracePath } from '../core/ink/spline.ts';
-import { blendOf, isNib, parsePaint } from '../core/paint.ts';
+import { inkLayers, isNib, layerStyle } from '../core/paint.ts';
 import type { Blend, StrokeSpec } from '../core/paint.ts';
 
 /**
@@ -118,9 +118,18 @@ export function appendNib(
   run(runStart, to - 1, sign);
 }
 
-/** Paints a shape opaque. ctx in the stroke's coordinate space. `fillAlpha` fades the fill brush's area in. */
-export function paintShape(ctx: CanvasRenderingContext2D, shape: StrokeShape, spec: StrokeSpec, fillAlpha = 1): void {
-  const hex = parsePaint(spec.color).hex;
+/**
+ * Paints a shape opaque. ctx in the stroke's coordinate space. `fillAlpha` fades the fill brush's area in. `layer`
+ * picks which of a glow stroke's three lines (core, ring, haze) this is.
+ */
+export function paintShape(
+  ctx: CanvasRenderingContext2D,
+  shape: StrokeShape,
+  spec: StrokeSpec,
+  fillAlpha = 1,
+  layer: Blend = 'normal',
+): void {
+  const { hex, width } = layerStyle(spec.color, spec.width, layer);
   ctx.fillStyle = hex;
   ctx.strokeStyle = hex;
   ctx.lineCap = 'round';
@@ -134,7 +143,7 @@ export function paintShape(ctx: CanvasRenderingContext2D, shape: StrokeShape, sp
   if (shape.nib) {
     ctx.fill(shape.line);
     ctx.lineWidth = Math.max(spec.tip?.thin ?? 0, 0.25);
-  } else ctx.lineWidth = spec.width;
+  } else ctx.lineWidth = width;
   ctx.stroke(shape.line);
 }
 
@@ -163,8 +172,8 @@ export function itemShape(item: StrokeItem): StrokeShape {
   return s;
 }
 
-export function paintItem(ctx: CanvasRenderingContext2D, item: StrokeItem): void {
-  paintShape(ctx, itemShape(item), item);
+export function paintItem(ctx: CanvasRenderingContext2D, item: StrokeItem, layer: Blend = 'normal'): void {
+  paintShape(ctx, itemShape(item), item, 1, layer);
 }
 
 /**
@@ -180,10 +189,10 @@ export function drawItems(
 ): number {
   let n = 0;
   for (const it of items) {
-    if (it.kind !== 'stroke' || hidden?.has(it.id) || blendOf(it.color) !== layer) continue;
+    if (it.kind !== 'stroke' || hidden?.has(it.id) || !inkLayers(it.color).includes(layer)) continue;
     const b = it.bbox;
     if (cull && (b.x > cull.x + cull.w || b.y > cull.y + cull.h || b.x + b.w < cull.x || b.y + b.h < cull.y)) continue;
-    paintItem(ctx, it);
+    paintItem(ctx, it, layer);
     n++;
   }
   return n;
@@ -191,5 +200,5 @@ export function drawItems(
 
 /** Does any stroke on this page live on `layer`? */
 export function hasLayer(items: readonly Item[], layer: Blend): boolean {
-  return items.some((it) => it.kind === 'stroke' && blendOf(it.color) === layer);
+  return items.some((it) => it.kind === 'stroke' && inkLayers(it.color).includes(layer));
 }

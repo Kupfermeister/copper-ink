@@ -92,6 +92,8 @@ export interface TextObject {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  /** 'center': every line centered in the box (absent = left). */
+  align?: 'center';
 }
 
 /** Image on a page (page.extra.objects). */
@@ -231,8 +233,10 @@ export interface Paint {
   hex: string;
   blend: InkLayer;
   overlay?: boolean;
-  /** A glow color (pen presets only, never stored in a stroke): `hex` is the core, this the ring round it. */
+  /** A glow paint: `hex` is the core, this the ring round it. */
   ring?: string;
+  /** A glow paint: the layer of its haze (glowadd on dark paper). */
+  haze?: 'glowmul' | 'glowadd';
 }
 
 /** What a page looks like (same shape as theme.ts PageTheme). */
@@ -259,14 +263,16 @@ export interface ViewState {
  */
 export interface LiveInk<V = unknown> {
   readonly layer: InkLayer;
+  /** Every layer it paints into (a glow stroke: three); absent = just `layer`. */
+  readonly layers?: readonly InkLayer[];
   /** Advance to `now` (performance.now() ms). World rect whose pixels change, or null. */
   update(now: number): Rect | null;
   /** True while it changes by itself: the renderer keeps producing frames. */
   animating(): boolean;
   /** World bounds of everything draw() paints, or null. */
   bounds(): Rect | null;
-  /** ctx is world -> device px. */
-  draw(ctx: CanvasRenderingContext2D, vp: V): void;
+  /** ctx is world -> device px; `layer` is the one being drawn. */
+  draw(ctx: CanvasRenderingContext2D, vp: V, layer?: InkLayer): void;
 }
 
 /* ================================================================ input */

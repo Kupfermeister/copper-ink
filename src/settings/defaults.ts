@@ -37,7 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tools: DEFAULT_TOOLS,
   presets: DEFAULT_PRESETS,
   debug: DEFAULT_DEBUG,
-  settingsVersion: 22,
+  settingsVersion: 23,
   debugOptions: { ...DEFAULT_DEBUG_OPTIONS },
   // v17 keys, appended after the v0.6.0 ones so their order stays.
   palmAnywhere: DEFAULT_PALM_ANYWHERE,
@@ -46,6 +46,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // WINDOWED (experimental, v18)
   windowed: NOTES_DEFAULTS.windowed,
   fingerLasso: DEFAULT_FINGER_LASSO,
+  // v23: page looks of the paper sheet.
+  paperProfiles: [],
 };
 
 /** A deep copy of the default tools and presets. */

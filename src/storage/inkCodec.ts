@@ -1,4 +1,5 @@
 import { computeStrokeBBox } from '../core/ink/shape.ts';
+import { inkWidth } from '../core/paint.ts';
 import type { Item, StrokeItem } from '../core/types.ts';
 import { BRUSHES, BUCKETS, InkCodecError, MAX_PREC, MAX_Q, ROUND } from './codecShared.ts';
 import { codeKnots } from './knotCoding.ts';
@@ -251,7 +252,7 @@ export function decodeItems(bytes: Uint8Array, colors: readonly string[], newId:
           thin: st.thin / 16,
           follow: st.follow === 1,
         },
-        bbox: computeStrokeBBox(knots, corners, width),
+        bbox: computeStrokeBBox(knots, corners, inkWidth(colors[st.color], width)),
       };
       items.push(stroke);
     }

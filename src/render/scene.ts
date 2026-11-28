@@ -118,7 +118,7 @@ export function drawScene<V>(
     if (opts.solo !== 'all' && opts.solo !== layer) continue;
     const inkPages = pages.filter(({ i }) => hasLayer(doc.data.pages[i].items, layer));
     const lives = opts.lives.filter((l) => {
-      if (l.layer !== layer) return false;
+      if (!(l.layers ?? [l.layer]).includes(layer)) return false;
       const b = l.bounds();
       return !!b && rectsIntersect(b, area);
     });
@@ -130,7 +130,7 @@ export function drawScene<V>(
         drawn += drawPageInk(c, doc.data.pages[i].items, pageOrigin(doc, i), r, layer, opts.hidden, area);
       for (const l of lives) {
         c.save();
-        if (opts.vp) l.draw(c, opts.vp);
+        if (opts.vp) l.draw(c, opts.vp, layer);
         c.restore();
       }
     };
