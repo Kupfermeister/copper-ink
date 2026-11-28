@@ -1,7 +1,7 @@
 // The toolbar's second row for the media tool. Nothing selected: the brushes (cursor, +text, +image, +screenshot).
 // A text selected: a small word processor (font, size, B/I/U, snap, centering). An image: crop. Both: delete.
 import { FONTS, objectsOf } from '../../core/objects.ts';
-import { icon, type IconName } from '../kit/icons.ts';
+import { icon } from '../kit/icons.ts';
 import type { MediaBrush, ObjectsEnv } from './handles.ts';
 import { recrop, type ImageSource } from './images.ts';
 import { commitEditor, editText, toggleStyle } from './textEditor.ts';
@@ -31,18 +31,6 @@ function chip(into: HTMLElement, content: string | Node, title: string, active: 
   return b;
 }
 
-/** An icon with a small "+" badge: a brush that adds something. */
-function plus(ic: IconName): Node {
-  const f = document.createElement('span');
-  f.className = 'pn-plus-icon';
-  f.append(icon(ic, 18));
-  const badge = document.createElement('span');
-  badge.className = 'pn-plus-badge';
-  badge.textContent = '+';
-  f.append(badge);
-  return f;
-}
-
 function sep(): HTMLDivElement {
   const d = document.createElement('div');
   d.className = 'pn-sep';
@@ -51,7 +39,7 @@ function sep(): HTMLDivElement {
 
 /** Changes when the controls should be rebuilt. */
 export function optionsKey(env: ObjectsEnv): string {
-  const base = `${env.brush}|${env.fontsOpen ? 1 : 0}|`;
+  const base = `${env.brush}|`;
   if (env.editor)
     return (
       base +
@@ -67,17 +55,20 @@ export function optionsKey(env: ObjectsEnv): string {
 
 function brushes(env: ObjectsEnv, into: HTMLElement, deps: ObjectBarDeps): void {
   const { ctx, root } = env;
-  chip(into, icon('cursor', 18), 'Cursor: tap media to select and edit it', env.brush === 'cursor', () =>
+  const row = document.createElement('div');
+  row.className = 'pn-brushes';
+  chip(row, icon('cursor', 18), 'Cursor: tap media to select and edit it', env.brush === 'cursor', () =>
     deps.setBrush('cursor'),
   );
-  chip(into, plus('text'), 'Add text: tap the page to write', env.brush === 'text', () => deps.setBrush('text'));
-  chip(into, plus('image'), 'Add an image to this page', false, () => {
+  chip(row, icon('textPlus', 18), 'Add text: tap the page to write', env.brush === 'text', () => deps.setBrush('text'));
+  chip(row, icon('imagePlus', 18), 'Add an image to this page', false, () => {
     deps.setBrush('cursor');
     deps.addImage(root, deps.centerPageId()).catch((e) => ctx.debug.error('Adding the image failed', e));
   });
-  chip(into, plus('scan'), 'Add a screenshot: drag a box over the page', env.brush === 'snip', () =>
+  chip(row, icon('scanPlus', 18), 'Add a screenshot: drag a box over the page', env.brush === 'snip', () =>
     deps.setBrush('snip'),
   );
+  into.append(row);
   const hint = document.createElement('div');
   hint.className = 'pn-group-label';
   hint.textContent =
@@ -85,8 +76,57 @@ function brushes(env: ObjectsEnv, into: HTMLElement, deps: ObjectBarDeps): void 
   into.append(sep(), hint);
 }
 
+/** The open font list (it floats over the page, so a toolbar rebuild must take it down). */
+let fontList: HTMLElement | null = null;
+function closeFonts(env: ObjectsEnv): void {
+  fontList?.remove();
+  fontList = null;
+  env.fontsOpen = false;
+}
+
+/** The fonts as a dropdown under the font button, each name in its own font. */
+function fontMenu(env: ObjectsEnv, anchor: HTMLElement, current: number): void {
+  if (fontList) {
+    closeFonts(env);
+    return;
+  }
+  const list = document.createElement('div');
+  list.className = 'pn-font-menu pn-glass';
+  FONTS.forEach((f, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `pn-font-item${i === current ? ' is-active' : ''}`;
+    b.textContent = f.name;
+    b.style.fontFamily = f.css;
+    // Keeps the text being edited focused.
+    b.addEventListener('pointerdown', (e) => e.preventDefault());
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeFonts(env);
+      editText(env, (t) => ({ ...t, font: i }), 'Font');
+    });
+    list.append(b);
+  });
+  const rr = anchor.getBoundingClientRect();
+  const base = env.root.getBoundingClientRect();
+  list.style.left = `${rr.left - base.left}px`;
+  list.style.top = `${rr.bottom - base.top + 6}px`;
+  env.root.append(list);
+  fontList = list;
+  env.fontsOpen = true;
+  const outside = (e: PointerEvent): void => {
+    if (fontList && !fontList.contains(e.target as Node) && !anchor.contains(e.target as Node)) {
+      closeFonts(env);
+      document.removeEventListener('pointerdown', outside, true);
+    }
+  };
+  document.addEventListener('pointerdown', outside, true);
+}
+
 export function buildOptions(env: ObjectsEnv, into: HTMLElement, deps: ObjectBarDeps): void {
   const { ctx, root } = env;
+  if (fontList) closeFonts(env);
   const o = env.editor?.o ?? env.current()?.o;
   if (!o) {
     brushes(env, into, deps);
@@ -108,35 +148,10 @@ export function buildOptions(env: ObjectsEnv, into: HTMLElement, deps: ObjectBar
     }
   } else {
     const font = FONTS[o.font ?? 0] ?? FONTS[0];
-    if (env.fontsOpen) {
-      // The font list: each name in its own font.
-      FONTS.forEach((f, i) => {
-        const b = chip(
-          into,
-          f.name,
-          `Font ${f.name}`,
-          i === (o.font ?? 0),
-          () => {
-            env.fontsOpen = false;
-            editText(env, (t) => ({ ...t, font: i }), 'Font');
-          },
-          'pn-opt-font',
-        );
-        b.style.fontFamily = f.css;
-      });
-      return;
-    }
-    const fontB = chip(
-      into,
-      font.name,
-      'Font: tap for the list',
-      false,
-      () => {
-        env.fontsOpen = true;
-        env.changed();
-      },
-      'pn-opt-font',
-    );
+    const label = document.createElement('span');
+    label.textContent = font.name;
+    const fontB = chip(into, label, 'Font', env.fontsOpen, () => fontMenu(env, fontB, o.font ?? 0), 'pn-opt-font');
+    fontB.append(icon('chevronDown', 14));
     fontB.style.fontFamily = font.css;
     const stepper = document.createElement('div');
     stepper.className = 'pn-opt-stepper';

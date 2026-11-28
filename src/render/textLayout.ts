@@ -56,14 +56,39 @@ export function layoutText(o: TextObject, page: Pick<Page, 'paper'>, pageW: numb
   const width = contentSize(o).w;
   const lines: LaidSegment[][] = [[]];
   let x = 0;
+  /*
+   * Pieces of one style are measured together (the width a piece adds to what came before it in the same style), so
+   * the canvas places letters where the browser's editing box did: measuring word by word lost the spacing between
+   * them and letters came out a little early or late after formatting.
+   */
+  let runFont = '';
+  let runText = '';
+  let runW = 0;
+  let runX = 0;
   const place = (text: string, style: RunStyle, link?: string): void => {
-    const w = measureWith(fontOf(o, 1, style)).measureText(text).width;
+    const font = fontOf(o, 1, style);
+    if (link || font !== runFont) {
+      runFont = link ? '' : font;
+      runText = '';
+      runW = 0;
+      runX = x;
+    }
+    const m = measureWith(font);
+    let w = link ? m.measureText(text).width : m.measureText(runText + text).width - runW;
     if (!(text.trim() === '') && x > 0 && x + w > width) {
       lines.push([]);
       x = 0;
+      runText = '';
+      runW = 0;
+      runX = 0;
+      w = m.measureText(text).width;
     }
     lines[lines.length - 1].push({ text, ...style, link, x, w });
-    x += w;
+    if (!link) {
+      runText += text;
+      runW = m.measureText(runText).width;
+      x = runX + runW;
+    } else x += w;
   };
   for (const run of parseRuns(o.text)) {
     const style: RunStyle = { b: run.b, i: run.i, u: run.u };
@@ -74,6 +99,7 @@ export function layoutText(o: TextObject, page: Pick<Page, 'paper'>, pageW: numb
           if (piece === '\n') {
             lines.push([]);
             x = 0;
+            runFont = '';
           } else place(piece, style);
         }
     };

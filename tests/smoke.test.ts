@@ -158,7 +158,7 @@ function withoutV17(x: unknown, like: unknown): unknown {
     if (['palmAnywhere', 'palmUndoDrag', 'palmTwoFingerScroll', 'oneTap', 'windowed', 'fingerLasso', 'paperProfiles', 'glow', 'ink', 'core'].includes(k)) continue;
     // v23 drops the old palette for short "#rgb" defaults: colors are not compared.
     if ((k === 'color' || k === 'colors') && k in ref) o[k] = ref[k];
-    else o[k] = k === 'settingsVersion' && v === 23 ? 16 : withoutV17(v, ref[k]);
+    else o[k] = k === 'settingsVersion' && v === 24 ? 16 : withoutV17(v, ref[k]);
   }
   return o;
 }

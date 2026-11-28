@@ -192,6 +192,13 @@ export function mergeSettings(loaded: unknown): Settings {
     }
     s.settingsVersion = 23;
   }
+  if (from < 24) {
+    // v24: the ballpoint's new default colors (the first one still follows the page).
+    const pen = s.presets.pen;
+    if (pen) s.presets.pen = { ...pen, colors: DEFAULT_SETTINGS.presets.pen.colors.slice() };
+    if (s.tools.pen) s.tools.pen = { ...s.tools.pen, color: DEFAULT_SETTINGS.tools.pen.color };
+    s.settingsVersion = 24;
+  }
   return s;
 }
 

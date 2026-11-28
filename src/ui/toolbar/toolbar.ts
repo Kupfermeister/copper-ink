@@ -4,6 +4,7 @@ import { themeOf } from '../../core/theme.ts';
 import { colorSource } from '../../tools/builtin.ts';
 import type { ToolRegistry } from '../../tools/registry.ts';
 import type { History, ToolId, Viewport } from '../../tools/tool.ts';
+import { icon } from '../../tools/kit/icons.ts';
 import { toLocalRect } from '../orient.ts';
 import { button, cap, el } from './controls.ts';
 import { buildOptionsMenu } from './menuPopover.ts';
@@ -29,19 +30,18 @@ export interface ToolbarDeps {
   currentPageId: () => string;
   /** A color was picked (lets the lasso recolor its selection). */
   onColor?: ((color: string) => void) | undefined;
-  /** Opens the notes and tabs browser. */
   /** What the text / image tool shows in the second row. */
   objectOptions: { key: () => string; build: (into: HTMLElement) => void };
   /** Starts adding an image to the current page. */
   addImage: () => void;
+  /** Writing full screen over the whole window, or inside the tab. */
+  fullscreen: { on: () => boolean; toggle: () => void };
 }
 
 export interface Toolbar {
   readonly el: HTMLElement;
   /** Where page mode puts its actions. */
   readonly pageSlot: HTMLElement;
-  /** The top right corner (right of the toolbar), for the notes tree. */
-  readonly corner: HTMLElement;
   /** Call before page mode changes: remembers where everything is, for morph(). */
   beforeMorph(): void;
   /** Page mode went on or off: the pill resizes while buttons slide, leave and arrive one after the other. */
@@ -86,11 +86,18 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
   const optionsB = button('', 'Options', 'options', () =>
     togglePopover(optionsB, 'options', 'Options', (p) => buildOptionsMenu(ctx, p)),
   );
+  const fullB = button('pn-fullscreen', 'Full screen', deps.fullscreen.on() ? 'minimize' : 'maximize', () => {
+    deps.fullscreen.toggle();
+    const on = deps.fullscreen.on();
+    fullB.title = on ? 'Back into the tab' : 'Full screen';
+    fullB.setAttribute('aria-label', fullB.title);
+    fullB.replaceChildren(icon(on ? 'minimize' : 'maximize'));
+  });
   const sep = (): HTMLElement => el('div', 'pn-sep');
   // In page mode the tools give way to the page actions.
   const pageSlot = el('div', 'pn-group pn-page-slot');
   // The version shows in the Options menu only.
-  scroller.append(toolsG, pageSlot, sep(), undoB, redoB, optionsB);
+  scroller.append(toolsG, pageSlot, sep(), undoB, redoB, optionsB, fullB);
   main.append(scroller);
   // Second row: what the active tool paints with.
   const sub = el('div', 'pn-toolbar pn-subbar pn-glass');
@@ -99,9 +106,8 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
   const sizeG = el('div', 'pn-group');
   subScroll.append(swatchG, el('div', 'pn-sep pn-sub-sep'), sizeG);
   sub.append(subScroll);
-  const corner = el('div', 'pn-topbar-spacer pn-topbar-corner');
-  // The editor always sits in its Obsidian tab: the tab itself goes back, so there is no back button.
-  bar.append(main, corner, sub);
+  // Empty cells either side keep the toolbar in the middle (there is no back button: the tab goes back).
+  bar.append(el('div', 'pn-topbar-spacer'), main, el('div', 'pn-topbar-spacer'), sub);
   root.append(bar);
   for (const tool of registry.list()) {
     const b = button('pn-tool', tool.label, tool.icon, () => {
@@ -309,7 +315,6 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): Toolbar {
   return {
     el: bar,
     pageSlot,
-    corner,
     beforeMorph: morph.beforeMorph,
     morph: morph.morph,
     refresh,

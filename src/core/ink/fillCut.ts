@@ -4,8 +4,8 @@ import type { Point } from '../types.ts';
 import { pointSegDistSq } from '../geometry.ts';
 import { cutPoints } from './capsule.ts';
 
-/** Points per full turn of an eraser arc (the default; the precise eraser tip may set its own). */
-export const ARC_STEPS = 32;
+/** Points per full turn of an eraser arc. */
+export const ARC_STEPS = 8;
 const TAU = Math.PI * 2;
 
 /** Twice the signed area of a closed flat xy ring. */

@@ -25,10 +25,6 @@ export interface ToolSettings {
   eraseMode?: 'object' | 'precise';
   /** Eraser: erases highlighter ink only. */
   eraseMarkers?: boolean;
-  /** Precise eraser: leftover pieces at most this long (screen px) are erased too. */
-  eraseCrumbs?: number;
-  /** Precise eraser: points per turn of the outline a fill gets round the eraser (higher = rounder). */
-  eraseFillSteps?: number;
   /** The former glow pen's core color (v21); v22 folds the glow pen into the ballpoint's glow colors. */
   inner?: string;
 }
@@ -47,10 +43,6 @@ export interface TipPreset {
   erase?: 'object' | 'precise';
   /** Eraser tips only: erase highlighter ink only. */
   markers?: boolean;
-  /** Precise eraser tips: leftover pieces at most this long (screen px) are erased too. */
-  crumbs?: number;
-  /** Precise eraser tips: points per turn of a cut fill's new outline. */
-  fillSteps?: number;
 }
 
 export interface ToolPresets {
@@ -88,7 +80,7 @@ export const DEFAULT_TOOLS: Record<string, ToolSettings> = {
 export const DEFAULT_PRESETS: Record<string, ToolPresets> = {
   // v21: the former feather's chisel is a ballpoint tip. v23: glow is a tip, not a color.
   pen: {
-    colors: ['#000', '#d22', '#26d', '#2a4', '#85f'],
+    colors: ['#000', '#50d', '#d40', '#eb0', '#4b0', '#3ab', '#bdc'],
     tips: [ball(2), chisel(4.5, 0.8, 145), glowTip(2)],
   },
   feather: { colors: ['#000'], tips: [chisel(4.5, 0.8, 145)] },

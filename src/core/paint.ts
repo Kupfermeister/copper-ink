@@ -4,7 +4,8 @@ import type { BrushKind, InkLayer, Paint, Tip } from './types.ts';
 /* Paint strings: "#rrggbb[aa][/normal|multiply|add|overlay|glow|glowmul|glowadd]". The suffix picks the ink layer.
    Palette colors are short "#rgb"; the tip's ink type (solid, overlay, glow) turns them into a paint (inkPaint).
    A glow stroke is ONE stroke "#core+#ring[/glowadd]": drawn three times, the core on the normal layer, the ring
-   GLOW_RING times as wide on the glow layer and the haze GLOW_HAZE times as wide on a marker layer below that. */
+   GLOW_RING times as wide on the glow layer and the haze GLOW_HAZE times as wide on a marker layer below that. The haze
+   fades from opaque at the line to clear at its edge (HAZE_STEPS nested lines). */
 
 /** Which ink layer a stroke lives on. Ink is always opaque; the layers blend with what is below them. */
 export type Blend = InkLayer;
@@ -18,8 +19,14 @@ export const BLEND_ORDER: readonly Blend[] = ['glowmul', 'glowadd', 'glow', 'nor
  */
 export const MARKER_ALPHA = 0.6;
 /** A glow stroke's ring and haze, as multiples of its width. */
-export const GLOW_RING = 4;
+export const GLOW_RING = 3;
 export const GLOW_HAZE = 8;
+/** The haze is HAZE_STEPS lines, each narrower and laid over the last at HAZE_ALPHA: denser toward the middle. */
+export const HAZE_STEPS = 6;
+export const HAZE_ALPHA = 0.32;
+
+/** Is this one of a glow stroke's haze layers? */
+export const isHazeLayer = (l: InkLayer): boolean => l === 'glowmul' || l === 'glowadd';
 
 /** How a whole layer goes onto what is below it: null = drawn straight, else at MARKER_ALPHA with this operation. */
 export function layerComposite(l: Blend): 'multiply' | 'lighter' | null {

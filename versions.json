@@ -260,6 +260,15 @@
       "semver": "0.6.10",
       "date": "2026-11-28",
       "summary": "Short #rgb colors (old ones reset), ink type per tip (solid/overlay/glow), glow = one stroke with 4x ring and 8x haze, shrinking-dot eraser, eraser leftovers + fill precision sliders, one Media tool (cursor/+text/+image/+screenshot) with a word-style text bar, smoothed pan/zoom with rubber band and no snap-back, no lag far out, page view icons/profiles/Apply/photo filters, tab mode only"
+    },
+    {
+      "index": 31,
+      "name": "RosePomelo31",
+      "color": "Rose",
+      "fruit": "Pomelo",
+      "semver": "0.6.11",
+      "date": "2026-11-28",
+      "summary": "Centered toolbar without notes tree, full screen button, no Obsidian sidebar swipes, round tip slider steps, glow ring 3x with fading haze and no chisel, new ballpoint colors, media icon/brushes/font dropdown/text under UI, steadier text layout, double taps win over lasso and media, sharp in-place screenshots, no snap-back on quick pinches, smoother pan/zoom, Multiply profile and round color fields, plain gray/negative photo filter, media sprites, lighter eraser"
     }
   ]
 }

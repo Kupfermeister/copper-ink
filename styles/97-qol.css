@@ -17,14 +17,10 @@
   color: inherit;
 }
 
-/* Tip previews in the color they draw with: solid = with a black edge, overlay = see-through, glow = glowing. */
+/* Tip previews in the color they draw with: solid as is, overlay see-through, glow glowing. */
 .pn-editor .pn-tipbtn[data-ink]::after,
 .pn-editor .pn-tipbig[data-ink]::after {
   background: var(--tip-color, var(--pn-fg));
-}
-.pn-editor .pn-tipbtn[data-ink="normal"]::after,
-.pn-editor .pn-tipbig[data-ink="normal"]::after {
-  box-shadow: 0 0 0 1.5px #000;
 }
 .pn-editor .pn-tipbtn[data-ink="overlay"]::after,
 .pn-editor .pn-tipbig[data-ink="overlay"]::after {
@@ -41,19 +37,10 @@
   transform: scale(0.6);
 }
 
-/* Eraser tips for markers only look like a marker stroke. */
+/* Eraser tips for markers only are see-through, like marker ink. */
 .pn-editor .pn-tipbtn[data-markers]::after,
 .pn-editor .pn-tipbig[data-markers]::after {
-  border-radius: 3px;
-  background: rgba(238, 187, 0, 0.55);
-  box-shadow: inset 0 0 0 1.5px rgba(160, 120, 0, 0.8);
-}
-.pn-editor .pn-tipbtn[data-markers][data-erase="precise"]::after,
-.pn-editor .pn-tipbig[data-markers][data-erase="precise"]::after {
-  background:
-    radial-gradient(circle, rgba(160, 120, 0, 0.9) 0 1.5px, transparent 2px),
-    rgba(238, 187, 0, 0.55);
-  border: none;
+  opacity: 0.4;
 }
 
 /* Lasso modes as icons. */
@@ -66,19 +53,47 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Media brushes: an icon with a "+". */
-.pn-editor .pn-plus-icon {
-  position: relative;
-  display: inline-flex;
+/* Media brushes, close together. */
+.pn-editor .pn-brushes {
+  display: flex;
+  align-items: center;
+  gap: 0;
 }
-.pn-editor .pn-plus-badge {
-  position: absolute;
-  right: -6px;
-  top: -5px;
-  font: 700 12px/1 var(--font-interface, system-ui, sans-serif);
+.pn-editor .pn-brushes .pn-opt {
+  margin: 0;
+  padding: 0 7px;
 }
 .pn-editor .pn-opt-font {
+  gap: 3px;
   white-space: nowrap;
+}
+/* The font dropdown under its button. */
+.pn-editor .pn-font-menu {
+  position: absolute;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  max-height: 60%;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+}
+.pn-editor .pn-font-item {
+  padding: 8px 12px;
+  border-radius: 9px;
+  color: var(--pn-fg);
+  font-size: 16px;
+  text-align: left;
+}
+.pn-editor .pn-font-item.is-active,
+.pn-editor .pn-font-item:active {
+  background: var(--pn-hover);
+}
+/* The text being edited sits under the toolbars and menus. */
+.pn-editor .pn-text-edit {
+  z-index: 1;
 }
 
 /* Paper profiles: the page color, a line in its line color and an "A" in its ink. */
@@ -140,4 +155,28 @@
 .pn-editor .pn-pagebar-btn[data-filter="neg"] {
   background: var(--pn-fg);
   color: var(--pn-glass);
+}
+
+/* Profile editor: page, lines and ink as round color fields; the tapped one is edited in the picker below. */
+.pn-editor .pn-profile-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 4px 8px;
+}
+.pn-editor .pn-profile-dots {
+  display: flex;
+  gap: 12px;
+}
+.pn-editor .pn-profile-dot {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--pn-line);
+}
+.pn-editor .pn-profile-dot.is-active {
+  box-shadow:
+    inset 0 0 0 1px var(--pn-line),
+    0 0 0 2.5px var(--pn-accent);
 }

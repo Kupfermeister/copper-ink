@@ -134,3 +134,17 @@ Build under test: TealMango20 (0.6.0)
 - [ ] Page view: actions are icons; Paste is only in the + (new page) sheet; Paper sheet: profiles (Light, Dark, +), Apply for existing pages
 - [ ] Photographed pages: the contrast button runs as taken → black & white → negative (page turns dark profile); PDF export shows the filter
 - [ ] Editor always inside the Obsidian tab: no back button, no Notes and tabs sheet, no "Write inside the tab" switch
+
+## v24 batch
+- [ ] Toolbar centered, no notes tree / browser; full screen button next to Options (and back into the tab)
+- [ ] Swiping on sliders, the color picker or the page never slides Obsidian's sidebar in; tip sliders react and step 0.1 / 0.25 / 0.5 / 1 / 2 / 5 (no 18.1)
+- [ ] Glow tip: no Ball/Chisel choice; ring 3×, haze fades out to its edge
+- [ ] Ballpoint colors: #000 (follows the page), #50d #d40 #eb0 #4b0 #3ab #bdc
+- [ ] Media: icon = picture with T; brushes close together; fonts in a dropdown; toolbar stays above the text box; first text color follows the page
+- [ ] Bold/italic in a text: letters stay where they were typed after leaving the text
+- [ ] Double tap (and 2/3-finger taps) work while the lasso or media tool is active
+- [ ] Screenshot: sharp, lands where it was taken, selected to drag away
+- [ ] Quick pinch out: no jump back, no undo; panning and zooming glide smoothly
+- [ ] Paper sheet: Multiply profile; profile editor = three round color fields with the pen color picker
+- [ ] Photo button: no filter → gray → gray negative; the photo is not brightened, the page look stays
+- [ ] Erasing over pictures and texts, and panning over them, stays smooth (sprites)

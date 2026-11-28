@@ -4,12 +4,12 @@ import { RemoveItemsCommand, ReplaceItemsCommand } from '../core/commands/ink.ts
 import { newId } from '../core/doc.ts';
 import { inflateRect } from '../core/geometry.ts';
 import { cutPoints, strokeHitsCapsule } from '../core/ink/capsule.ts';
-import { ARC_STEPS, cutFill } from '../core/ink/fillCut.ts';
+import { cutFill } from '../core/ink/fillCut.ts';
 import { fitKnots } from '../core/ink/fit.ts';
 import { computeStrokeBBox, strokePolyline } from '../core/ink/shape.ts';
 import { locate, pageOrigin, pageRect } from '../core/layout.ts';
 import { blendOf, inkLayers, inkWidth } from '../core/paint.ts';
-import { paintShape, polylineShape } from '../render/strokes.ts';
+import { paintShape, polylineShape, type StrokeShape } from '../render/strokes.ts';
 import { FadeInk } from './eraser/fade.ts';
 import { fitTolerance } from './pen/fitting.ts';
 import type { InputPoint, Tool, ToolContext, ToolSpec } from './tool.ts';
@@ -47,8 +47,12 @@ export class CutInk implements LiveInk {
     this.world = { x: b.x + origin.x, y: b.y + origin.y, w: b.w, h: b.h };
   }
 
+  /** Shapes of the pieces, rebuilt only after they change (not every frame and layer). */
+  private shapes: StrokeShape[] | null = null;
+
   touch(): void {
     this.changed = true;
+    this.shapes = null;
   }
 
   update(): Rect | null {
@@ -72,16 +76,9 @@ export class CutInk implements LiveInk {
       ctx.clip();
     }
     ctx.translate(this.origin.x, this.origin.y);
-    for (const p of this.pieces)
-      paintShape(ctx, polylineShape(p, p.length / 2, this.stroke, this.stroke.brush === 'fill'), this.stroke, 1, layer);
+    this.shapes ??= this.pieces.map((p) => polylineShape(p, p.length / 2, this.stroke, this.stroke.brush === 'fill'));
+    for (const sh of this.shapes) paintShape(ctx, sh, this.stroke, 1, layer);
   }
-}
-
-/** Length of a flat xy polyline (a closed fill outline: its perimeter). */
-export function pieceLength(p: readonly number[]): number {
-  let d = 0;
-  for (let i = 2; i < p.length; i += 2) d += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
-  return d;
 }
 
 interface Candidate {
@@ -113,10 +110,6 @@ export function createEraserTool(ctx: ToolContext): Tool {
   let mode: 'object' | 'precise' = 'object';
   /** The tip erases highlighter ink only. */
   let markersOnly = false;
-  /** Precise tips: leftover pieces at most this long (screen px) go with the eraser. */
-  let crumbsPx = 0;
-  /** Precise tips: points per turn of the outline a fill gets round the eraser. */
-  let fillSteps = ARC_STEPS;
   let unsubRing: Unsub | null = null;
 
   const radius = (): number => ctx.toolSettings('eraser').size / ctx.vp.zoom;
@@ -186,7 +179,7 @@ export function createEraserTool(ctx: ToolContext): Tool {
       let hit = false;
       for (const piece of cut ? cut.pieces : [Array.from(strokePolyline(s))]) {
         // A fill keeps outlines that go round the eraser (cut through, it falls apart into fills); lines into pieces.
-        const parts = s.brush === 'fill' ? cutFill(piece, la, lb, reach, fillSteps) : cutPoints(piece, la, lb, reach);
+        const parts = s.brush === 'fill' ? cutFill(piece, la, lb, reach) : cutPoints(piece, la, lb, reach);
         if (parts) {
           hit = true;
           next.push(...parts);
@@ -199,8 +192,7 @@ export function createEraserTool(ctx: ToolContext): Tool {
           ctx.renderer.addLive(cut);
           changed = true;
         }
-        const crumb = crumbsPx / ctx.vp.zoom;
-        cut.pieces = next.filter((p) => (p.length > 2 || s.knots.length === 2) && (crumb <= 0 || pieceLength(p) > crumb));
+        cut.pieces = next.filter((p) => p.length > 2 || s.knots.length === 2);
         cut.touch();
       }
     }
@@ -275,8 +267,6 @@ export function createEraserTool(ctx: ToolContext): Tool {
       active = true;
       mode = ctx.toolSettings('eraser').eraseMode === 'precise' ? 'precise' : 'object';
       markersOnly = ctx.toolSettings('eraser').eraseMarkers === true;
-      crumbsPx = ctx.toolSettings('eraser').eraseCrumbs ?? 0;
-      fillSteps = ctx.toolSettings('eraser').eraseFillSteps ?? ARC_STEPS;
       unsubRing = ctx.renderer.addOverlay(ring);
       feed(pts);
     },

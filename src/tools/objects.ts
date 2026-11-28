@@ -5,6 +5,7 @@ import type { Page, Point, Rect } from '../core/types.ts';
 import { inflateRect } from '../core/geometry.ts';
 import { locate, pageOrigin } from '../core/layout.ts';
 import { objectsHidden, objectsOf, SetObjectsCommand, type PageObject } from '../core/objects.ts';
+import type { SnipTool } from './snip.ts';
 import type { Tool, ToolContext } from './tool.ts';
 import { dragged, drawSelection, fitted, hitAt, type MediaBrush, type ObjectsEnv } from './objects/handles.ts';
 import { addImage as addImageTo, type ImageSource } from './objects/images.ts';
@@ -40,7 +41,7 @@ export interface ObjectsTool extends Tool {
  * Tap the page: new text field. Tap an object: select it; tap it again: edit the text. Drag moves, the corner handle
  * resizes. The toolbar's second row has the rest.
  */
-export function createObjectsTool(ctx: ToolContext, root: HTMLElement, snip: Tool): ObjectsTool {
+export function createObjectsTool(ctx: ToolContext, root: HTMLElement, snip: SnipTool): ObjectsTool {
   const { doc, vp, renderer } = ctx;
   /** World rect of an object (only that area is redrawn when it is picked up or put down). */
   const area = (pageId: string, o: PageObject): Rect => {
@@ -87,6 +88,11 @@ export function createObjectsTool(ctx: ToolContext, root: HTMLElement, snip: Too
   };
   /** The screenshot brush is dragging out a shot. */
   let snipping = false;
+  // A new shot lies over what it shows: select it, so it can be dragged away at once.
+  snip.onPlaced = (pageId, id) => {
+    env.brush = 'cursor';
+    env.select({ pageId, id });
+  };
   const draw = (c: CanvasRenderingContext2D, view: typeof vp): void => drawSelection(env, c, view);
 
   function tap(w: Point): void {

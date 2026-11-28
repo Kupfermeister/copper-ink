@@ -1,6 +1,6 @@
 {
   "name": "copper-ink",
-  "version": "0.6.10",
+  "version": "0.6.11",
   "private": true,
   "description": "Handwritten notes for Apple Pencil in Obsidian",
   "type": "module",

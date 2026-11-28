@@ -91,14 +91,12 @@ const filtered = new WeakMap<Drawable, Partial<Record<ImageFilter, HTMLCanvasEle
 const bigFiltered: { src: Drawable; f: ImageFilter; c: HTMLCanvasElement }[] = [];
 export const BIG_FILTERED_MAX = 4;
 
-/** Grayscale with a little more contrast (paper goes white, writing dark); `neg` turns it around. */
+/** Plain grayscale (nothing brightened or sharpened); `neg` also turns it negative. */
 export function filterPixels(px: Uint8ClampedArray, f: ImageFilter): void {
   if (f === 'normal') return;
   for (let i = 0; i < px.length; i += 4) {
-    const l = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
-    let v = (l - 128) * 1.3 + 140;
-    v = v < 0 ? 0 : v > 255 ? 255 : v;
-    if (f === 'neg') v = 255 - v;
+    const l = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    const v = f === 'neg' ? 255 - l : l;
     px[i] = px[i + 1] = px[i + 2] = v;
   }
 }

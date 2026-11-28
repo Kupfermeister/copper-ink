@@ -16,8 +16,8 @@ export const SETTLE_MS = 70;
  * Smoothed camera (setSmooth): the fingers move a target and the view slides after it. The lag shrinks with the square
  * of the gap, so small jitter is smoothed away while big, fast moves are followed almost at once.
  */
-export const SMOOTH_TAU_MS = 34;
-export const SMOOTH_GAP_PX = 28;
+export const SMOOTH_TAU_MS = 55;
+export const SMOOTH_GAP_PX = 42;
 /** The glide back inside the limits (the rubber band letting go). */
 export const RUBBER_BACK_MS = 110;
 /** Zoomed out as far as allowed, a page is this share of its fit-to-width size. */
@@ -359,6 +359,11 @@ export function createViewport(doc: InkDoc) {
 
     get(): ViewState {
       return { x, y, zoom };
+    },
+
+    /** Where the view is heading (the smoothed camera lags behind input; equal to get() when it is not chasing). */
+    target(): ViewState {
+      return smooth ? { x: tx, y: ty, zoom: tz } : { x, y, zoom };
     },
 
     /** Also re-clamps when called with {} (e.g. after the content shrank). */

@@ -172,6 +172,11 @@ export interface RouterCtx {
   clock: Clock;
   winH: () => number;
   tapFns: TapFn[];
+  /**
+   * A finger tap that a tool took (the lasso, media): asked first whether it completes a double tap. True = it did
+   * (the gesture ran), and the tool lets go of the tap.
+   */
+  tapFirst: ((at: Point) => boolean) | null;
   longFns: LongPressFn[];
   touches: Map<number, TouchRec>;
   sizes: SizeReliability;

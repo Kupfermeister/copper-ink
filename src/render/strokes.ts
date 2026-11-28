@@ -1,7 +1,7 @@
 import type { Item, Rect, StrokeItem, Tip } from '../core/types.ts';
 import { strokeBeziers, strokePolyline } from '../core/ink/shape.ts';
 import { tracePath } from '../core/ink/spline.ts';
-import { inkLayers, isNib, layerStyle } from '../core/paint.ts';
+import { GLOW_RING, HAZE_ALPHA, HAZE_STEPS, inkLayers, isGlowPaint, isHazeLayer, isNib, layerStyle } from '../core/paint.ts';
 import type { Blend, StrokeSpec } from '../core/paint.ts';
 
 /**
@@ -130,6 +130,21 @@ export function paintShape(
   layer: Blend = 'normal',
 ): void {
   const { hex, width } = layerStyle(spec.color, spec.width, layer);
+  if (isHazeLayer(layer) && isGlowPaint(spec.color) && !shape.nib) {
+    // The haze fades out: nested lines from its full width down to the ring's, each adding a little more cover.
+    ctx.strokeStyle = hex;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const a0 = ctx.globalAlpha;
+    const inner = spec.width * GLOW_RING;
+    for (let k = 0; k < HAZE_STEPS; k++) {
+      ctx.lineWidth = width - ((width - inner) * k) / HAZE_STEPS;
+      ctx.globalAlpha = a0 * HAZE_ALPHA;
+      ctx.stroke(shape.line);
+    }
+    ctx.globalAlpha = a0;
+    return;
+  }
   ctx.fillStyle = hex;
   ctx.strokeStyle = hex;
   ctx.lineCap = 'round';

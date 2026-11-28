@@ -1,5 +1,5 @@
 // Routes pointer / touch / wheel input on a surface to tools and view navigation.
-import type { Debug } from '../core/types.ts';
+import type { Debug, Point } from '../core/types.ts';
 import type { Settings } from '../settings/types.ts';
 import type { Renderer, Tool, Viewport } from '../tools/tool.ts';
 import { browserClock, type Clock } from './clock.ts';
@@ -61,6 +61,8 @@ export interface InputRouter {
   onTap(fn: TapFn): () => void;
   /** Lets a single finger drive a tool when it lands at a screen point (page mode: dragging a page). */
   setFingerCapture(fn: FingerCaptureFn | null): void;
+  /** Finger taps a tool took are offered here first (double taps win over the tool). */
+  setTapFirst(fn: ((at: Point) => boolean) | null): void;
   /** Pen held still at stroke start: return a tool to take the gesture over, or null. */
   onPenLongPress(fn: LongPressFn): () => void;
   destroy(): void;
@@ -79,6 +81,7 @@ export function createInputRouter(surface: HTMLElement, deps: InputRouterDeps): 
     clock,
     winH: () => (deps.win ?? window).innerHeight,
     tapFns: [],
+    tapFirst: null,
     longFns: [],
     touches: new Map(),
     sizes: new SizeReliability(),
@@ -210,6 +213,9 @@ export function createInputRouter(surface: HTMLElement, deps: InputRouterDeps): 
     },
     setFingerCapture(fn) {
       st.fingerCapture = fn;
+    },
+    setTapFirst(fn) {
+      c.tapFirst = fn;
     },
     onPenLongPress(fn) {
       c.longFns.push(fn);

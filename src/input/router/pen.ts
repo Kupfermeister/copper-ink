@@ -1,5 +1,5 @@
 // Strokes routed to a tool (pen, mouse, and fingers that draw), and the pen-down gesture rollback.
-import { LONG_PRESS_MOVE, LONG_PRESS_MS } from '../../core/constants.ts';
+import { LONG_PRESS_MOVE, LONG_PRESS_MS, TAP_MAX_MOVE, TAP_MAX_MS } from '../../core/constants.ts';
 import type { InputPoint, PointerInfo, PointerKind, Tool } from '../../tools/tool.ts';
 import { cancelPinchFrame, setInteracting, stopInertia } from './panZoom.ts';
 import { isQuickGesture, onPenLongPress } from './taps.ts';
@@ -84,7 +84,11 @@ export function endStroke(c: RouterCtx, e: PointerEvent | null, cancel: boolean,
   const st = c.st;
   const s = st.stroke;
   if (!s) return;
+  // A finger that only tapped (a tool took it): a double tap goes first, and the tool lets go of the tap.
+  const tapped =
+    s.kind === 'touch' && !cancel && !discard && s.moved < TAP_MAX_MOVE && c.clock.now() - s.t0 <= TAP_MAX_MS;
   if ((clearLongPress(c), (st.stroke = null), discard || (cancel && s.kind === 'touch'))) s.tool.cancel();
+  else if (tapped && c.tapFirst?.(s.start)) s.tool.cancel();
   else {
     // A cancelled pen stroke (system gesture, lost capture) keeps what was drawn.
     if (cancel && c.debug.enabled) c.debug.count(`input.cancel.${s.kind}`);

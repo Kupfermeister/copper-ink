@@ -70,12 +70,12 @@ describe('glow colors', () => {
     expect(formatPaint(p)).toBe('#ffffff+#8b5cf6');
   });
 
-  it('one glow stroke paints a core, a ring 4× and a haze 8× as wide, ring and haze under normal ink', () => {
+  it('one glow stroke paints a core, a ring 3× and a haze 8× as wide, ring and haze under normal ink', () => {
     const c = '#ffffff+#8b5cf6';
     const [haze, ring, core] = inkLayers(c);
     expect([haze, ring, core]).toEqual(['glowmul', 'glow', 'normal']);
     expect(layerStyle(c, 2, core)).toEqual({ hex: '#ffffff', width: 2 });
-    expect(layerStyle(c, 2, ring)).toEqual({ hex: '#8b5cf6', width: 8 });
+    expect(layerStyle(c, 2, ring)).toEqual({ hex: '#8b5cf6', width: 6 });
     // The haze is the ring color itself (the marker layer is see-through already).
     expect(layerStyle(c, 2, haze)).toEqual({ hex: '#8b5cf6', width: 16 });
     expect(inkWidth(c, 2)).toBe(16);
@@ -130,6 +130,6 @@ describe('settings v22 + v23', () => {
     // v23 then drops the old colors again and gives the ballpoint a glow tip instead.
     expect(s.presets.pen.colors).toEqual(DEFAULT_SETTINGS.presets.pen.colors);
     expect(s.presets.pen.tips.some((t) => t.ink === 'glow')).toBe(true);
-    expect(s.settingsVersion).toBe(23);
+    expect(s.settingsVersion).toBe(24);
   });
 });

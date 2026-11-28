@@ -49,6 +49,7 @@ export function slider(
   fmt: (v: number) => string,
   onInput: (v: number) => void,
   log = false,
+  stepAt?: (v: number) => number,
 ): HTMLElement {
   const field = el('div', 'pn-field');
   const caption = el('div', 'pn-menu-label', `${label} ${fmt(value)}`);
@@ -60,7 +61,12 @@ export function slider(
   const toInput = (v: number): string => String(log ? (1e3 * Math.log(v / min)) / Math.log(max / min) : v);
   input.value = toInput(value);
   let current = value;
-  const snap = (v: number): number => Math.round(Math.max(min, Math.min(Number(log ? max : input.max), v)) / step) * step;
+  const snap = (v: number): number => {
+    const c = Math.max(min, Math.min(Number(log ? max : input.max), v));
+    const st = stepAt ? stepAt(c) : step;
+    // Rounded to the step, without float dust (18.000000001).
+    return Math.round(Math.round(c / st) * st * 1000) / 1000;
+  };
   const set = (v: number): void => {
     current = v;
     caption.textContent = `${label} ${fmt(v)}`;
@@ -74,7 +80,7 @@ export function slider(
     b.type = 'button';
     b.setAttribute('aria-label', `${label} ${dir < 0 ? 'smaller' : 'larger'}`);
     b.addEventListener('click', () => {
-      set(snap(current + dir * step));
+      set(snap(current + dir * (stepAt ? stepAt(current + dir * 1e-6) : step)));
       input.value = toInput(current);
     });
     return b;
@@ -84,6 +90,9 @@ export function slider(
   field.append(caption, row);
   return field;
 }
+
+/** Size steps that grow with the size, so values stay round (0.3, 1.5, 4.5, 9, 18, 40, never 18.1). */
+export const sizeStep = (v: number): number => (v < 2 ? 0.1 : v < 5 ? 0.25 : v < 10 ? 0.5 : v < 20 ? 1 : v < 50 ? 2 : 5);
 
 export function segmented<T extends string>(options: [T, string][], current: T, onPick: (v: T) => void): HTMLElement {
   const row = el('div', 'pn-paper-row');

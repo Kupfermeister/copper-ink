@@ -4,7 +4,7 @@ import type { EraseMode, InkType, TipPreset, ToolSettings } from '../../settings
 import { colorSource, DEFAULT_INK_TOOLS, SHAPE_TOOLS, SIZE_RANGE } from '../../tools/builtin.ts';
 import type { ToolId } from '../../tools/tool.ts';
 import { createColorPicker } from '../colorPicker.ts';
-import { el, fmt1, iconSegmented, segmented, slider } from './controls.ts';
+import { el, fmt1, iconSegmented, segmented, sizeStep, slider } from './controls.ts';
 import { armedItem, section } from './menuPopover.ts';
 import { INK_TYPES, PEN_INK_TYPES, tipVars } from './options.ts';
 import type { ToolbarCtx } from './toolbar.ts';
@@ -12,20 +12,12 @@ import type { ToolbarCtx } from './toolbar.ts';
 /** Tools whose tips carry an ink type (solid / overlay, and glow for the ballpoint). */
 const INK_TOOLS: ReadonlySet<ToolId> = new Set(['pen', 'highlighter', 'fill']);
 const inkOf = (t: { ink?: InkType } | undefined): InkType => t?.ink ?? 'normal';
-/** Precise eraser defaults: no leftovers taken along, 32 points per turn round a cut fill. */
-export const DEFAULT_CRUMBS = 0;
-export const DEFAULT_FILL_STEPS = 32;
 
 /** Is this preset what the tool currently draws with? */
 export function isCurrentTip(id: ToolId, t: TipPreset, ts: ToolSettings): boolean {
   if (Math.abs(t.size - ts.size) > 1e-6) return false;
   if (id === 'eraser')
-    return (
-      (t.erase ?? 'object') === (ts.eraseMode ?? 'object') &&
-      !!t.markers === !!ts.eraseMarkers &&
-      (t.crumbs ?? DEFAULT_CRUMBS) === (ts.eraseCrumbs ?? DEFAULT_CRUMBS) &&
-      (t.fillSteps ?? DEFAULT_FILL_STEPS) === (ts.eraseFillSteps ?? DEFAULT_FILL_STEPS)
-    );
+    return (t.erase ?? 'object') === (ts.eraseMode ?? 'object') && !!t.markers === !!ts.eraseMarkers;
   if (inkOf(t) !== inkOf(ts.tip)) return false;
   if (inkOf(t) === 'glow' && (t.core ?? '#fff') !== (ts.tip?.core ?? '#fff')) return false;
   if (id === 'fill') return true;
@@ -39,16 +31,12 @@ export function isCurrentTip(id: ToolId, t: TipPreset, ts: ToolSettings): boolea
 /** Makes the tool draw with a tip preset. */
 export function useTip(ctx: ToolbarCtx, id: ToolId, t: TipPreset): void {
   if (id === 'eraser')
-    ctx.setTool(id, {
-      size: t.size,
-      eraseMode: t.erase ?? 'object',
-      eraseMarkers: !!t.markers,
-      eraseCrumbs: t.crumbs ?? DEFAULT_CRUMBS,
-      eraseFillSteps: t.fillSteps ?? DEFAULT_FILL_STEPS,
-    });
+    ctx.setTool(id, { size: t.size, eraseMode: t.erase ?? 'object', eraseMarkers: !!t.markers });
   else {
-    const tip = { shape: t.shape, angle: t.angle, thin: t.thin, follow: false, ink: inkOf(t) };
-    ctx.setTool(id, { size: t.size, tip: inkOf(t) === 'glow' ? { ...tip, core: t.core ?? '#fff' } : tip });
+    // A glow is always drawn with a ball.
+    const glow = inkOf(t) === 'glow';
+    const tip = { shape: glow ? 'round' : t.shape, angle: t.angle, thin: glow ? t.size : t.thin, follow: false, ink: inkOf(t) };
+    ctx.setTool(id, { size: t.size, tip: glow ? { ...tip, core: t.core ?? '#fff' } : tip });
   }
 }
 
@@ -113,13 +101,13 @@ export function buildTipMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HTML
     const t = cur();
     thinEl = null;
     if (t.shape === 'round') {
-      controls.replaceChildren(slider('Size', min, max, 0.1, t.size, fmt1, (v) => apply({ size: v }), true));
+      controls.replaceChildren(slider('Size', min, max, 0.1, t.size, fmt1, (v) => apply({ size: v }), true, sizeStep));
     } else {
-      thinEl = slider('Thin', 0.2, Math.max(0.4, t.size), 0.1, t.thin, fmt1, (v) => apply({ thin: v }));
+      thinEl = slider('Thin', 0.2, Math.max(0.4, t.size), 0.1, t.thin, fmt1, (v) => apply({ thin: v }), false, sizeStep);
       controls.replaceChildren(
-        slider('Wide', Math.max(min, 1), max, 0.1, t.size, fmt1, (v) => apply({ size: v }), true),
+        slider('Wide', Math.max(min, 1), max, 0.1, t.size, fmt1, (v) => apply({ size: v }), true, sizeStep),
         thinEl,
-        slider('Angle', 0, 180, 1, t.angle, (v) => `${Math.round(v)}°`, (v) => apply({ angle: v })),
+        slider('Angle', 0, 180, 5, t.angle, (v) => `${Math.round(v)}°`, (v) => apply({ angle: v })),
       );
     }
   };
@@ -149,10 +137,11 @@ export function buildTipMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HTML
       () => {},
     );
     core.append(el('div', 'pn-menu-label', 'Center color'), corePicker.el);
+    // (The rows have display:flex, which beats the hidden attribute.)
     const showGlow = (): void => {
       const glow = inkOf(cur()) === 'glow';
-      core.hidden = !glow;
-      if (shapeRow) shapeRow.hidden = glow;
+      core.style.display = glow ? '' : 'none';
+      if (shapeRow) shapeRow.style.display = glow ? 'none' : '';
     };
     p.append(
       section('Ink'),
@@ -170,48 +159,15 @@ export function buildTipMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HTML
   }
   if (shapeRow) p.append(shapeRow);
   if (id === 'eraser') {
-    const precise = el('div', 'pn-field');
-    const showPrecise = (): void => {
-      precise.hidden = (cur().erase ?? 'object') !== 'precise';
-    };
-    precise.append(
-      slider(
-        'Take leftovers up to',
-        0,
-        60,
-        2,
-        cur().crumbs ?? DEFAULT_CRUMBS,
-        (v) => (v === 0 ? 'off' : `${Math.round(v)} px`),
-        (v) => apply({ crumbs: v }),
-      ),
-      el(
-        'div',
-        'pn-menu-hint',
-        'Pieces of a cut stroke this short (on screen) are erased with it, so no crumbs stay behind.',
-      ),
-      slider(
-        'Fill edge precision',
-        8,
-        96,
-        4,
-        cur().fillSteps ?? DEFAULT_FILL_STEPS,
-        (v) => String(Math.round(v)),
-        (v) => apply({ fillSteps: v }),
-      ),
-      el('div', 'pn-menu-hint', 'How closely the new edge of a cut fill follows the round eraser (points per turn).'),
-    );
     p.append(
       section('Erases'),
       iconSegmented<EraseMode>(
         [
-          ['object', 'wave', 'Whole strokes'],
+          ['object', 'eraser', 'Whole strokes'],
           ['precise', 'scissors', 'Precisely'],
         ],
         cur().erase ?? 'object',
-        (erase) => {
-          apply({ erase });
-          showPrecise();
-        },
+        (erase) => apply({ erase }),
       ),
       iconSegmented<'all' | 'markers'>(
         [
@@ -221,9 +177,7 @@ export function buildTipMenu(ctx: ToolbarCtx, id: ToolId, index: number, p: HTML
         cur().markers ? 'markers' : 'all',
         (v) => apply({ markers: v === 'markers' }),
       ),
-      precise,
     );
-    showPrecise();
   }
   p.append(controls);
   sync();

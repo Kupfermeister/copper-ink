@@ -137,10 +137,6 @@ export interface ToolSettings {
   eraseMode?: EraseMode;
   /** Eraser: erases highlighter ink only. */
   eraseMarkers?: boolean;
-  /** Precise eraser: leftover pieces at most this long (screen px) are erased too. */
-  eraseCrumbs?: number;
-  /** Precise eraser: points per turn of the outline a fill gets round the eraser (higher = rounder). */
-  eraseFillSteps?: number;
   /** The former glow pen's core color (v21); v22 folds the glow pen into the ballpoint's glow colors. */
   inner?: string;
 }
@@ -159,10 +155,6 @@ export interface TipPreset {
   erase?: EraseMode;
   /** Eraser tips only: erase highlighter ink only. */
   markers?: boolean;
-  /** Precise eraser tips: leftover pieces at most this long (screen px) are erased too. */
-  crumbs?: number;
-  /** Precise eraser tips: points per turn of a cut fill's new outline. */
-  fillSteps?: number;
 }
 
 export interface ToolPresets {

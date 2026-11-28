@@ -4,9 +4,8 @@ import { isTurned, isTurnedRight } from '../../core/layout.ts';
 import { themeOf } from '../../core/theme.ts';
 import { bakeFilters, IMAGE_FILTERS, imageFilterOf, pageImageReady, storedImage, type ImageFilter } from '../../render/pageImage.ts';
 import { icon, type IconName } from '../../tools/kit/icons.ts';
-import { SetPageExtraCommand, SetPageThemeCommand } from '../../core/commands/pages.ts';
+import { SetPageExtraCommand } from '../../core/commands/pages.ts';
 import { CompositeCommand } from '../../core/commands/composite.ts';
-import { THEMES, storeTheme } from '../../core/theme.ts';
 import type { Command } from '../../core/types.ts';
 import { buildVectorPdf } from '../../render/pdfExport.ts';
 import { renderPageToCanvas } from '../../render/staticRender.ts';
@@ -258,7 +257,7 @@ export function refreshBar(s: PageModeCtx): void {
   // Photographed pages: one button runs through as taken, black and white, and negative (dark mode).
   const photos = sel.filter((p) => storedImage(p));
   const filter = photos.length > 0 ? imageFilterOf(photos[0]) : 'normal';
-  const FILTER_NAME: Record<ImageFilter, string> = { normal: 'Photo: as taken', bw: 'Photo: black and white', neg: 'Photo: negative (dark)' };
+  const FILTER_NAME: Record<ImageFilter, string> = { normal: 'Photo: no filter', bw: 'Photo: gray filter', neg: 'Photo: gray, negative' };
   const photoB = button(FILTER_NAME[filter], 'contrast', () => {
     const next = IMAGE_FILTERS[(IMAGE_FILTERS.indexOf(filter) + 1) % IMAGE_FILTERS.length];
     setPhotoFilter(s, photos, next);
@@ -289,15 +288,8 @@ export function refreshBar(s: PageModeCtx): void {
   );
 }
 
-/** Sets how photographed pages are shown; the negative also gives them the dark profile (white ink, added markers). */
+/** Puts a filter over photographed pages (the photo itself stays as it is): gray, or gray and negative. */
 function setPhotoFilter(s: PageModeCtx, pages: readonly Page[], f: ImageFilter): void {
-  const cmds: Command[] = [];
-  const dark = storeTheme(THEMES.dark);
-  for (const p of pages) {
-    cmds.push(new SetPageExtraCommand(p.id, 'imageFilter', f === 'normal' ? undefined : f));
-    const isDarkNow = JSON.stringify(p.extra.theme) === JSON.stringify(dark);
-    if (f === 'neg' && !isDarkNow) cmds.push(new SetPageThemeCommand(p.id, dark));
-    else if (f !== 'neg' && isDarkNow) cmds.push(new SetPageThemeCommand(p.id, undefined));
-  }
-  if (cmds.length > 0) s.history.exec(new CompositeCommand('Photo look', cmds));
+  const cmds: Command[] = pages.map((p) => new SetPageExtraCommand(p.id, 'imageFilter', f === 'normal' ? undefined : f));
+  if (cmds.length > 0) s.history.exec(new CompositeCommand('Photo filter', cmds));
 }

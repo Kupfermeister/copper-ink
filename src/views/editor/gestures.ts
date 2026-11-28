@@ -37,6 +37,8 @@ export interface Gestures {
   run(action: GestureAction, at: Point[], double?: boolean): void;
   /** A one-finger tap on the page (not consumed by links, page mode or the objects tool). */
   singleTap(at: Point): void;
+  /** A tap a tool also wants: runs the double tap when this is the second tap (true), else only remembers it. */
+  tapFirst(at: Point): boolean;
 }
 
 export function createGestures(deps: GestureDeps): Gestures {
@@ -102,7 +104,27 @@ export function createGestures(deps: GestureDeps): Gestures {
     }, DOUBLE_TAP_MS);
   }
 
-  return { state, toggleTool, run, singleTap };
+  function tapFirst(at: Point): boolean {
+    const g = deps.settings().gestures;
+    const now = performance.now();
+    const last = state.lastTap;
+    if (
+      g.doubleTap !== 'none' &&
+      last &&
+      now - last.t <= DOUBLE_TAP_MS &&
+      Math.hypot(at.x - last.at.x, at.y - last.at.y) <= DOUBLE_TAP_DIST
+    ) {
+      state.lastTap = null;
+      window.clearTimeout(oneTapTimer);
+      oneTapTimer = 0;
+      run(g.doubleTap, [at], true);
+      return true;
+    }
+    state.lastTap = { at, t: now };
+    return false;
+  }
+
+  return { state, toggleTool, run, singleTap, tapFirst };
 }
 
 export interface PointerTracker {

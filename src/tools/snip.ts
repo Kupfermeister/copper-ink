@@ -1,15 +1,14 @@
-import type { Command, Page, Point, Rect, Unsub } from '../core/types.ts';
-import { CompositeCommand } from '../core/commands/composite.ts';
-import { AddPageCommand } from '../core/commands/pages.ts';
+import type { Page, Point, Rect, Unsub } from '../core/types.ts';
 import { newId } from '../core/doc.ts';
 import { locate, pageOrigin } from '../core/layout.ts';
 import { SetObjectsCommand, objectsOf, type ImageObject } from '../core/objects.ts';
-import { storeTheme, themeOf } from '../core/theme.ts';
 import { renderPageToCanvas } from '../render/staticRender.ts';
 import type { InputPoint, Tool, ToolContext } from './tool.ts';
 
 export const MIN_SNIP_SIDE = 24;
-export const SNIP_MAX_PX = 1600;
+export const SNIP_MAX_PX = 3200;
+/** Device px of the shot per device px it covers on screen (sharper than the screen, so zooming in stays crisp). */
+export const SNIP_OVERSAMPLE = 2;
 export const SNIP_MARGIN = 40;
 export const SNIP_ACCENT = '59, 130, 246';
 
@@ -19,11 +18,16 @@ interface SnipStart {
   local: Point;
 }
 
+export interface SnipTool extends Tool {
+  /** Called with the new image once a shot is placed. */
+  onPlaced: (pageId: string, id: string) => void;
+}
+
 /**
  * Screenshots inside the editor: drag a rectangle over a page and what is under it, ink included, lands as an image
- * on the next page in reading order; at the end a new page is made below.
+ * right there, on top of what it shows (selected, to be dragged where it should go).
  */
-export function createSnipTool(ctx: ToolContext, say: (text: string) => void): Tool {
+export function createSnipTool(ctx: ToolContext, say: (text: string) => void): SnipTool {
   const { doc, vp, renderer } = ctx;
   let start: SnipStart | null = null;
   let box: Rect | null = null;
@@ -70,62 +74,22 @@ export function createSnipTool(ctx: ToolContext, say: (text: string) => void): T
     renderer.requestOverlay();
     if (!s || !r || r.w < MIN_SNIP_SIDE || r.h < MIN_SNIP_SIDE) return;
 
-    // The region at up to SNIP_MAX_PX wide, then upright as seen on screen (turned pages are turned).
-    const pxW = Math.min(SNIP_MAX_PX, Math.max(200, r.w * 2));
+    // The region as sharp as the screen showed it (times SNIP_OVERSAMPLE), at most SNIP_MAX_PX wide.
+    const pxW = Math.min(SNIP_MAX_PX, Math.max(400, r.w * vp.zoom * vp.dpr * SNIP_OVERSAMPLE));
     const flat = renderPageToCanvas(doc, s.index, pxW, 1, ctx.settings().additiveDark, r);
-    let out = flat;
-    if (vp.turned) {
-      out = document.createElement('canvas');
-      out.width = flat.height;
-      out.height = flat.width;
-      const c = out.getContext('2d') as CanvasRenderingContext2D;
-      if (vp.turnedRight) {
-        c.translate(out.width, 0);
-        c.rotate(Math.PI / 2);
-      } else {
-        c.translate(0, out.height);
-        c.rotate(-Math.PI / 2);
-      }
-      c.drawImage(flat, 0, 0);
-    }
-    const data = out.toDataURL('image/jpeg', 0.92);
-    const px = out.width;
-    const py = out.height;
-    out.width = out.height = 0;
-    if (out !== flat) flat.width = flat.height = 0;
-
-    // Reading order: columns left to right, each top to bottom.
-    const order = doc.data.pages.slice().sort((a, b) => a.col - b.col || a.row - b.row);
-    const next = order[order.indexOf(s.page) + 1];
-    const cmds: Command[] = [];
-    let target: Page | undefined = next;
-    if (!next) {
-      const last = order[order.length - 1] as Page;
-      const add = new AddPageCommand(last.id, 'below', last.paper);
-      const stored = storeTheme(themeOf(last));
-      if (stored) add.page.extra.theme = stored;
-      cmds.push(add);
-      target = add.page;
-    }
-    const page = target as Page;
-
-    // Top left of the page, as wide as the shot but never wider than the page allows.
-    const { pageWidth: W, pageHeight: H } = doc.data;
-    const turned = vp.turned;
-    const across = turned ? H : W;
-    const wide = Math.min(r.w, across - 2 * SNIP_MARGIN);
-    const high = (wide * py) / px;
-    const w = turned ? high : wide;
-    const h = turned ? wide : high;
-    const x = turned && !vp.turnedRight ? W - SNIP_MARGIN - w : SNIP_MARGIN;
-    const y = vp.turnedRight ? H - SNIP_MARGIN - h : SNIP_MARGIN;
-    const obj: ImageObject = { type: 'image', id: newId(), x, y, w, h, turned, data, px, py };
-    cmds.push(new SetObjectsCommand('Screenshot', page.id, [...objectsOf(page), obj]));
-    ctx.history.exec(new CompositeCommand('Screenshot', cmds));
-    say(next ? 'Screenshot on the next page' : 'Screenshot on a new page below');
+    const data = flat.toDataURL('image/jpeg', 0.95);
+    const px = flat.width;
+    const py = flat.height;
+    flat.width = flat.height = 0;
+    // Where it was taken, in page coords (on turned pages too: the picture is the page region as it is).
+    const obj: ImageObject = { type: 'image', id: newId(), x: r.x, y: r.y, w: r.w, h: r.h, turned: false, data, px, py };
+    ctx.history.exec(new SetObjectsCommand('Screenshot', s.page.id, [...objectsOf(s.page), obj]));
+    say('Screenshot placed: drag it where it should go');
+    tool.onPlaced(s.page.id, obj.id);
   }
 
-  return {
+  const tool: SnipTool = {
+    onPlaced: () => {},
     id: 'snip',
     label: 'Screenshot',
     icon: 'scan',
@@ -164,4 +128,5 @@ export function createSnipTool(ctx: ToolContext, say: (text: string) => void): T
       renderer.requestOverlay();
     },
   };
+  return tool;
 }

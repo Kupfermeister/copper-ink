@@ -171,10 +171,13 @@ export function flushPinch(c: RouterCtx, t: number): void {
   for (const l of liveTouches(c)) l.rep = !1;
   if (st.mode !== 'pinch') return;
   const pts = livePoints(c);
+  const ratio0 = c.pinch.ratio;
   c.pinch.apply(c.vp, pts);
   const cen = centroid(pts);
   c.vel.add(t, cen.x, cen.y);
   if (st.gesture) {
+    // Fingers spreading or closing count as movement too: a quick pinch is not a two-finger tap.
+    st.gesture.panDist += Math.abs(c.pinch.ratio - ratio0) * c.pinch.r0;
     if (st.gesture.lastC) st.gesture.panDist += dist(cen, st.gesture.lastC);
     st.gesture.lastC = cen;
   }

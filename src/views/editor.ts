@@ -5,6 +5,7 @@ import { pageIndexAt, setTurned } from '../core/layout.ts';
 import { resolvePaint, themeOf } from '../core/theme.ts';
 import { createInputRouter } from '../input/router.ts';
 import type { RouterPlatform } from '../input/router/state.ts';
+import { freeSprites } from '../render/pageObjects.ts';
 import { createRenderer } from '../render/renderer.ts';
 import { createViewport } from '../render/viewport.ts';
 import { defaultToolbar } from '../settings/defaults.ts';
@@ -14,9 +15,7 @@ import { createLassoTool } from '../tools/lasso.ts';
 import type { ObjectsTool } from '../tools/objects.ts';
 import { createToolRegistry } from '../tools/registry.ts';
 import type { Tool } from '../tools/tool.ts';
-import type { BrowserFiles } from '../ui/files.ts';
 import { createDebugPanel, type DebugPanel } from '../ui/debug/panel.ts';
-import { createNotesTree } from '../ui/tree.ts';
 import { createToolbar } from '../ui/toolbar/toolbar.ts';
 import { createUndoFx } from '../ui/undoFx.ts';
 import { createPageMode, type PageMode, type PageModeHost } from './pageMode.ts';
@@ -41,7 +40,6 @@ export interface EditorHost extends PageModeHost {
   debug: Debug;
   saveDebugReport?(text: string): Promise<string>;
   /** Notes and tabs browser; `folder` is where it starts. */
-  files?: BrowserFiles & { folder: string };
   /** Follows an Obsidian link ([[Note]]). */
   openLink?(target: string): void;
   /** WINDOWED (experimental, v18): the editor is inside its tab (not full screen); keys then only count while it has focus. */
@@ -74,6 +72,10 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
     if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
   };
   root.addEventListener('pointerdown', focusRoot, true);
+  // Obsidian (mobile) slides its sidebars in on horizontal swipes it hears on the document: swipes in the editor (on
+  // sliders, the color picker, the page) stay here.
+  for (const type of ['touchstart', 'touchmove'])
+    root.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
   const stage = document.createElement('div');
   stage.className = 'pn-stage';
   root.appendChild(stage);
@@ -181,8 +183,8 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
     fx.run('redo', at, double);
   };
   const gestures = createGestures({ registry, settings, toolbar: () => toolbar, fx: () => fx, undo, redo });
+  router.setTapFirst((p) => !pageMode.active && gestures.tapFirst(p));
 
-  const files = host.files;
   const toolbar = createToolbar(root, {
     registry,
     history,
@@ -215,8 +217,18 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
     addImage: () => {
       objects.addImage(root, currentPageId()).catch((e) => debug.error('Adding the image failed', e));
     },
+    fullscreen: {
+      on: () => root.parentElement === document.body,
+      // Moves the editor over the whole window and back into its tab; the canvases resize with it.
+      toggle: () => {
+        const full = root.parentElement !== document.body;
+        (full ? document.body : container).appendChild(root);
+        root.classList.toggle('pn-windowed', !full);
+        document.body.classList.toggle('pn-editing', full);
+        focusRoot();
+      },
+    },
   });
-  const offTree = files ? createNotesTree(toolbar.corner, root, files) : null;
   objects.onChanged = () => toolbar.refresh();
   const fx = createUndoFx({ layer: root, root, doc, history, vp, react: (k, ok) => toolbar.react(k, ok) });
   const pageMode: PageMode = createPageMode({
@@ -319,6 +331,8 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
     router.onTap((fingers, pts) => {
       const g = settings().gestures;
       if (fingers === 1) {
+        // A double tap wins over what the lasso or the media tool would do with the tap.
+        if (!pageMode.active && (lasso.hasSelection() || registry.active() === objects) && gestures.tapFirst(pts[0])) return;
         // A tap beside a lasso selection lets go of it.
         if (lasso.hasSelection() && !pageMode.active && !lasso.hits(vp.screenToWorld(pts[0]))) {
           lasso.clearSelection();
@@ -374,10 +388,10 @@ export function createEditor(container: HTMLElement, doc: InkDoc, host: EditorHo
       router.destroy();
       fx.destroy();
       offSettings?.();
-      offTree?.();
       panel?.destroy();
       toolbar.destroy();
       renderer.destroy();
+      freeSprites();
       root.remove();
       document.body.classList.remove('pn-editing');
     },

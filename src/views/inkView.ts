@@ -1,13 +1,12 @@
 import { Platform, TFile, TFolder, TextFileView, loadPdfJs, normalizePath, requestUrl } from 'obsidian';
 import type { App, WorkspaceLeaf } from 'obsidian';
-import { INK_EXT, VIEW_TYPE_INK } from '../core/constants.ts';
+import { VIEW_TYPE_INK } from '../core/constants.ts';
 import { createDoc, newDocData } from '../core/doc.ts';
 import type { Debug, InkDoc, ViewState } from '../core/types.ts';
 import type { Settings } from '../settings/types.ts';
 import { decodeDoc } from '../storage/decode.ts';
 import { encodeDoc } from '../storage/encode.ts';
 import { InkFormatError } from '../storage/formatShared.ts';
-import type { BrowserFiles, BrowserFolder } from '../ui/files.ts';
 import { createEditor, type EditorApi, type EditorHost } from './editor.ts';
 import type { PdfJs } from './pageMode/import.ts';
 import { buildPages, contentWidth, freePreview, renderError, renderPreview, type PreviewHost } from './inkView/preview.ts';
@@ -73,80 +72,6 @@ export class InkView extends TextFileView implements PreviewHost, SaveHost {
 
   inkLeaves(): WorkspaceLeaf[] {
     return this.app.workspace.getLeavesOfType(VIEW_TYPE_INK);
-  }
-
-  filesApi(): BrowserFiles & { folder: string } {
-    const { vault, workspace } = this.app;
-    const leafAt = (id: string): WorkspaceLeaf | undefined => this.inkLeaves()[Number(id)];
-    const inkTree = (dir: TFolder): BrowserFolder => {
-      const node: BrowserFolder = { name: dir.name, path: dir.isRoot() ? '' : dir.path, folders: [], notes: [] };
-      for (const child of dir.children) {
-        if (child instanceof TFolder) {
-          const sub = inkTree(child);
-          if (sub.folders.length > 0 || sub.notes.length > 0) node.folders.push(sub);
-        } else if (child instanceof TFile && child.extension === INK_EXT) node.notes.push({ name: child.basename, path: child.path });
-      }
-      node.folders.sort((a, b) => a.name.localeCompare(b.name));
-      node.notes.sort((a, b) => a.name.localeCompare(b.name));
-      return node;
-    };
-    return {
-      folder: folderOf(this.file),
-      current: this.file?.path,
-      tree: () => inkTree(vault.getRoot()),
-      tabs: () =>
-        this.inkLeaves().map((leaf, i) => ({
-          id: String(i),
-          title: leaf.view.getDisplayText(),
-          active: leaf === this.leaf,
-        })),
-      activate: (id) => {
-        const leaf = leafAt(id);
-        if (leaf) {
-          this.closeEditor(true);
-          workspace.setActiveLeaf(leaf, { focus: true });
-        }
-      },
-      closeTab: (id) => {
-        const leaf = leafAt(id);
-        if (leaf && leaf !== this.leaf) leaf.detach();
-      },
-      newTab: (folder) => {
-        this.closeEditor(true);
-        const f = vault.getAbstractFileByPath(folder || '/');
-        workspace.setActiveLeaf(workspace.getLeaf('tab'), { focus: true });
-        this.plugin.createNote('pages', f instanceof TFolder ? f : undefined);
-      },
-      newNote: (folder) => {
-        this.closeEditor(true);
-        const f = vault.getAbstractFileByPath(folder || '/');
-        this.plugin.createNote('pages', f instanceof TFolder ? f : undefined);
-      },
-      list: (folder) => {
-        const f = vault.getAbstractFileByPath(folder || '/');
-        const dir = f instanceof TFolder ? f : vault.getRoot();
-        const folders: { name: string; path: string }[] = [];
-        const notes: { name: string; path: string }[] = [];
-        for (const child of dir.children) {
-          if (child instanceof TFolder) folders.push({ name: child.name, path: child.path });
-          else if (child instanceof TFile && child.extension === INK_EXT)
-            notes.push({ name: child.basename, path: child.path });
-        }
-        const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name);
-        return {
-          parent: dir.isRoot() ? null : dir.parent?.isRoot() ? '' : (dir.parent?.path ?? ''),
-          folders: folders.sort(byName),
-          notes: notes.sort(byName),
-        };
-      },
-      open: (path, newTab) => {
-        const file = vault.getAbstractFileByPath(path);
-        if (!(file instanceof TFile)) return;
-        this.closeEditor(true);
-        const leaf = newTab ? workspace.getLeaf('tab') : this.leaf;
-        void leaf.openFile(file).then(() => workspace.setActiveLeaf(leaf, { focus: true }));
-      },
-    };
   }
 
   getViewType(): string {
@@ -286,7 +211,6 @@ export class InkView extends TextFileView implements PreviewHost, SaveHost {
         const res = await requestUrl({ url });
         return { data: res.arrayBuffer, type: res.headers['content-type'] ?? '' };
       },
-      files: this.filesApi(),
       openLink: (target) => {
         const source = this.file?.path ?? '';
         this.closeEditor(true);
